@@ -123,6 +123,7 @@ export class WaitPractice {
     // cada acorde hay que volver a tocarlo.
     for (const m of this.held.keys()) this.held.set(m, false);
     this.eventHadError = false;
+    this.eventMisses = 0; // notas erróneas pulsadas en este acorde
     this._evaluate();
   }
 
@@ -143,7 +144,10 @@ export class WaitPractice {
     const r = evaluate(ev.notes, this.held, this.opts);
     this.lastEval = r;
 
-    if (pressedNow !== null && r.pressed.get(pressedNow) === 'wrong') this.stats.misses++;
+    if (pressedNow !== null && r.pressed.get(pressedNow) === 'wrong') {
+      this.stats.misses++;
+      this.eventMisses = (this.eventMisses || 0) + 1;
+    }
     if (fromInput && r.hasFreshWrong && !this.eventHadError) {
       this.eventHadError = true;
       this.stats.errors++;
@@ -154,7 +158,11 @@ export class WaitPractice {
       this.stats.hits += ev.notes.length;
       if (!this.eventHadError) this.stats.firstTry++;
       const finishedPass = this.index === this.events.length - 1;
-      this.onChange({ type: 'result', event: ev, result: this.eventHadError ? 'late' : 'ok' });
+      // Detalle del acorde (para las estadísticas por compás).
+      this.onChange({
+        type: 'result', event: ev, result: this.eventHadError ? 'late' : 'ok',
+        exact: !this.eventHadError, hits: ev.notes.length, misses: this.eventMisses || 0,
+      });
       if (finishedPass) {
         this.stats.passes++;
         this.resetOnNextNote = true;

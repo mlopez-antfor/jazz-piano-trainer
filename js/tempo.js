@@ -211,8 +211,9 @@ export class TempoPractice {
     if (prev && !prev.done) {
       // No completado: todas sus notas cuentan como fallo.
       this.stats.done++;
-      this.stats.misses += this._ev(prev).notes.length;
-      this._result(this._ev(prev), 'miss');
+      const n = this._ev(prev).notes.length;
+      this.stats.misses += n;
+      this._result(this._ev(prev), 'miss', { exact: false, hits: 0, misses: (prev.misses || 0) + n });
     }
     if (prev && p.pass !== prev.pass) {
       // Fin de una pasada por la región.
@@ -235,8 +236,9 @@ export class TempoPractice {
     this._evaluate(null);
   }
 
-  _result(event, result) {
-    this.onChange({ type: 'result', event, result });
+  /** @param {{exact:boolean, hits:number, misses:number}} detail detalle para las estadísticas */
+  _result(event, result, detail) {
+    this.onChange({ type: 'result', event, result, ...detail });
   }
 
   noteOn(midi) {
@@ -260,6 +262,7 @@ export class TempoPractice {
     if (c.done) return;
     if (pressedNow !== null && r.pressed.get(pressedNow) === 'wrong') {
       this.stats.misses++;
+      c.misses = (c.misses || 0) + 1;
       c.hadError = true;
     }
     if (r.success) {
@@ -269,7 +272,7 @@ export class TempoPractice {
       const inTime = this.now() <= c.startT + this.opts.marginBeats * this.spb;
       const exact = inTime && !c.hadError;
       if (exact) this.stats.firstTry++;
-      this._result(ev, exact ? 'ok' : 'late');
+      this._result(ev, exact ? 'ok' : 'late', { exact, hits: ev.notes.length, misses: c.misses || 0 });
     }
   }
 }

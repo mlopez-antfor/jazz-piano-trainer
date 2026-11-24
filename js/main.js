@@ -219,6 +219,7 @@ function loopMeasures() {
   const n = score ? score.measures.length : 0;
   if (!loop) return [...Array(n).keys()];
   const out = [];
+  if (loop.kind === 'weak') return loop.list.filter((i) => i < n);
   const step = loop.kind === 'col' ? KEY_MEASURES : 1;
   for (let i = loop.a; i <= loop.b && i < n; i += step) out.push(i);
   return out;
@@ -236,7 +237,7 @@ function practiceGroups(sub, measures) {
     const last = score.measures[ms[ms.length - 1]];
     groups.push({ evs, startQ: first.startQ, lenQ: last.startQ + last.lengthQ - first.startQ });
   };
-  if (loop && loop.kind === 'col') {
+  if (loop && loop.kind !== 'free') {
     for (const mi of measures) add([mi]);
   } else {
     const byRow = new Map();
@@ -282,9 +283,10 @@ function onPracticeEvent(e) {
   if (e.type === 'result') {
     leadsheet.setResult(e.event.harmonyIndex, e.result);
     roundRes[e.event.harmonyIndex] = e.result;
+    if (e.hits !== undefined) roundStats[e.event.harmonyIndex] = [e.exact ? 1 : 0, e.hits, e.misses];
     if (settings.mode === 'tempo' && e.result !== 'miss') flash();
   }
-  if (e.type === 'newpass') { leadsheet.clearResults(); roundRes = {}; }
+  if (e.type === 'newpass') { leadsheet.clearResults(); roundRes = {}; roundStats = {}; }
   if (e.type === 'ended') {
     // A tempo terminó la partitura: parar también el audio.
     clearInterval(tickTimer);
@@ -316,6 +318,8 @@ const P = () => (settings.mode === 'tempo' ? tempo : wait);
 // Colores de cada acorde en la ronda en curso (índice de cifrado -> resultado),
 // para guardarlos con la ronda y poder volver a verlos desde el historial.
 let roundRes = {};
+// Detalle de cada acorde en la ronda en curso: [a la primera (1/0), notas bien, notas mal].
+let roundStats = {};
 const RES_CODE = { ok: 'o', late: 'l', miss: 'm' };
 const RES_NAME = { o: 'ok', l: 'late', m: 'miss' };
 
@@ -335,6 +339,8 @@ function roundFinished(e) {
     chords: e.stats.done,
     // Un carácter por cifrado: o = verde, l = naranja, m = rojo, . = sin tocar.
     res: score ? score.harmonies.map((h) => RES_CODE[roundRes[h.index]] || '.').join('') : '',
+    // Por cifrado: [a la primera, notas bien, notas mal] o null si no se tocó.
+    st: score ? score.harmonies.map((h) => roundStats[h.index] || null) : [],
   });
   store.save('history', history.slice(-500));
   renderHistory();
@@ -397,7 +403,59 @@ function renderHistory() {
     }
     ol.appendChild(frag);
   }
+  visibleRows = rows.slice().reverse(); // de la más reciente a la más antigua
+  updateStats();
 }
+
+// ---------- Estadísticas por compás ----------
+// Media de Exacto y Real de cada compás en las rondas que se ven en las
+// columnas del historial (misma partitura, modo y, en A tempo, tempo).
+let visibleRows = [];
+let statsOn = false;
+
+function shownRows() {
+  // Solo las líneas que caben en la columna (las demás no se ven).
+  const ol = $('hist-exact');
+  const bottom = ol.getBoundingClientRect().bottom + 1;
+  const n = [...ol.children].filter((li) => li.getBoundingClientRect().bottom <= bottom).length;
+  return visibleRows.slice(0, n || visibleRows.length);
+}
+
+/** @returns {Map<number, {exact:number, real:number}>} compás -> medias (0..100) */
+function measureStats() {
+  const out = new Map();
+  if (!score) return out;
+  const rows = shownRows().filter((r) => Array.isArray(r.st) && r.st.length);
+  for (const [mi] of score.measures.entries()) {
+    const hs = score.harmonies.filter((h) => h.measureIndex === mi);
+    const ex = [];
+    const re = [];
+    for (const h of hs) {
+      for (const r of rows) {
+        const s = r.st[h.index];
+        if (!s) continue;
+        ex.push(s[0] * 100);
+        if (s[1] + s[2] > 0) re.push((100 * s[1]) / (s[1] + s[2]));
+      }
+    }
+    if (ex.length) {
+      const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+      out.set(mi, { exact: avg(ex), real: re.length ? avg(re) : 0 });
+    }
+  }
+  return out;
+}
+
+function updateStats() {
+  leadsheet.setStats(statsOn ? measureStats() : null);
+  $('btn-stats').classList.toggle('selected', statsOn);
+}
+$('btn-stats').addEventListener('click', () => {
+  statsOn = !statsOn;
+  updateStats();
+  if (statsOn && !measureStats().size) showMessage('Aún no hay rondas con estadísticas por compás (se guardan desde ahora).');
+});
+window.addEventListener('resize', () => { if (statsOn) updateStats(); });
 
 // Ver en el lead sheet cómo quedó una ronda (parado o en pausa): se toca una
 // línea del historial; tocarla otra vez quita los colores.
@@ -447,7 +505,7 @@ function applyRegion(keepRunning = false) {
     const measures = loopMeasures();
     sub = events.filter((ev) => measures.includes(ev.measureIndex));
     const groups = practiceGroups(sub, measures);
-    if (loop && loop.kind === 'col') {
+    if (loop && loop.kind !== 'free') {
       // Compases sueltos: se tocan seguidos, uno detrás de otro.
       const total = groups.reduce((s, g) => s + g.lenQ, 0);
       region = { startQ: 0, endQ: total };
@@ -478,6 +536,7 @@ let tickTimer = 0;
 const backing = new Backing();
 function stopAll() {
   roundRes = {};
+  roundStats = {};
   if (shownRound) { shownRound = null; renderHistory(); }
   clearInterval(tickTimer);
   tickTimer = 0;
@@ -565,6 +624,7 @@ function updateControls() {
   $('loop-modes').hidden = !loop;
   $('btn-loop-free').classList.toggle('selected', !!loop && loop.kind === 'free');
   $('btn-loop-col').classList.toggle('selected', !!loop && loop.kind === 'col');
+  $('btn-loop-weak').classList.toggle('selected', !!loop && loop.kind === 'weak');
   const a = currentAudio();
   const usable = audioUsable();
   $('btn-audio').classList.toggle('selected', usable && settings.audioOn && !!a);
@@ -572,7 +632,7 @@ function updateControls() {
   $('btn-shuffle').classList.toggle('selected', shuffle);
   // Mientras se toca, solo pausar, reiniciar, tempo y opciones (decisión del
   // usuario): lo demás cambiaría el ejercicio a mitad de ronda.
-  for (const id of ['btn-shuffle', 'btn-loop', 'btn-loop-free', 'btn-loop-col', 'btn-mode-wait', 'btn-mode-tempo', 'btn-import', 'score-select']) {
+  for (const id of ['btn-shuffle', 'btn-loop', 'btn-loop-free', 'btn-loop-col', 'btn-loop-weak', 'btn-mode-wait', 'btn-mode-tempo', 'btn-import', 'score-select']) {
     $(id).disabled = running;
   }
   if (running) $('btn-delete').disabled = true;
@@ -1039,6 +1099,10 @@ function fullColumn(mi) {
   return { kind: 'col', a: col, b };
 }
 function selectLoopMeasure(mi) {
+  if (loop.kind === 'weak') {
+    showMessage('Para elegir compases a mano, pulsa Libre o Columna.');
+    return;
+  }
   if (loop.kind === 'col') {
     if (loopSelecting && mi % KEY_MEASURES === loop.a % KEY_MEASURES) {
       const next = { kind: 'col', a: Math.min(loop.a, mi), b: Math.max(loop.a, mi) };
@@ -1094,6 +1158,19 @@ $('btn-loop').addEventListener('click', () => {
 });
 $('btn-loop-free').addEventListener('click', () => { if (loop && loop.kind !== 'free') loopFree(); });
 $('btn-loop-col').addEventListener('click', () => { if (loop && loop.kind !== 'col') loopColumn(); });
+// Solo los compases con un Real medio por debajo del 85 % (en las rondas a la vista).
+const WEAK_REAL = 85;
+$('btn-loop-weak').addEventListener('click', () => {
+  if (!loop || loop.kind === 'weak') return;
+  const list = [...measureStats()].filter(([, s]) => s.real < WEAK_REAL).map(([mi]) => mi).sort((a, b) => a - b);
+  if (!list.length) {
+    showMessage(measureStats().size ? `Ningún compás por debajo del ${WEAK_REAL} % de Real. ¡Bien!` : 'Aún no hay rondas con estadísticas por compás.');
+    return;
+  }
+  loopSelecting = false;
+  setLoop({ kind: 'weak', a: list[0], b: list[list.length - 1], list },
+    `Bucle con los ${list.length} compases por debajo del ${WEAK_REAL} % de Real.`);
+});
 $('score-select').addEventListener('change', (e) => { showMessage(''); selectScore(e.target.value); });
 $('btn-import').addEventListener('click', () => $('file-input').click());
 $('file-input').addEventListener('change', (e) => {

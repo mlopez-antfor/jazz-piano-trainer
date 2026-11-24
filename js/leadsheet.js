@@ -107,6 +107,29 @@ export class LeadSheet {
     });
   }
 
+  /**
+   * Estadísticas en la esquina de cada compás: «exacto% / real%».
+   * Blanco; amarillo con Real ≥ 85 %; verde con Real ≥ 95 %. null las quita.
+   * @param {Map<number,{exact:number, real:number}>|null} stats
+   */
+  setStats(stats) {
+    this.container.classList.toggle('stats-on', !!stats);
+    this.cells.forEach((cell, i) => {
+      let el = cell.querySelector('.ls-stat');
+      const s = stats && stats.get(i);
+      if (!s) { if (el) el.remove(); return; }
+      if (!el) {
+        el = document.createElement('span');
+        el.className = 'ls-stat';
+        cell.appendChild(el);
+      }
+      const r = Math.round(s.real);
+      el.textContent = `${Math.round(s.exact)}% / ${r}%`;
+      el.classList.toggle('good', r >= 85 && r < 95);
+      el.classList.toggle('great', r >= 95);
+    });
+  }
+
   /** Resultado de un acorde: 'ok' | 'late' | 'miss'. */
   setResult(harmonyIndex, result) {
     const el = this.chords[harmonyIndex];
