@@ -29,7 +29,7 @@
     <span class="spacer"></span>
     <span id="save-status" class="save-status" hidden title="Los cambios se guardan en el navegador y se subirán al Mac cuando responda">⚠ Sin conexión con el Mac: no se guarda allí</span>
     <span id="midi-status" class="midi">MIDI: —</span>
-    <span id="app-version" class="version" title="Versión publicada">v10</span>
+    <span id="app-version" class="version" title="Versión publicada">v11</span>
   </header>
 
   <!-- Herramientas: solo iconos -->
@@ -84,6 +84,7 @@
       <div class="right-body">
     <ol id="hist-exact" class="history" aria-label="Rondas anteriores: Exacto"></ol>
     <section class="panel">
+      <div id="state" class="state"></div>
       <div class="transport">
         <button id="btn-play" class="tool" title="Empezar" aria-label="Empezar">
           <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>
@@ -94,7 +95,10 @@
         <button id="btn-restart" class="tool" title="Reiniciar" aria-label="Reiniciar">
           <svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/></svg>
         </button>
-        <span id="state" class="state"></span>
+        <span class="sep"></span>
+        <button id="btn-stats" class="tool" title="Estadísticas" aria-label="Estadísticas">
+          <svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-4M12 16V7M17 16v-7"/></svg>
+        </button>
       </div>
       <div class="scores">
         <div class="score-box">

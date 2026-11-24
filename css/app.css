@@ -122,7 +122,8 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .bpm small { color: var(--muted); font-size: 12px; margin-top: 2px; }
 .transport { display: flex; gap: 10px; align-items: center; }
 .transport .tool { flex: 1; width: auto; }
-.state { flex: 1.2; color: var(--muted); font-size: 15px; text-align: center; }
+.state { color: var(--muted); font-size: 16px; text-align: center; line-height: 1; margin-bottom: -4px; }
+.transport .sep { flex: none; margin: 6px 2px; }
 .state.on { color: var(--ok); }
 .tool.danger { background: var(--wrong); border-color: var(--wrong); }
 
