@@ -19,6 +19,15 @@ store.onRemoteStatus((ok) => {
 });
 await store.syncFromServer(['settings', 'history']);
 
+// Solo se guardan rondas con el detalle de cada acorde (las que sirven para
+// las estadísticas). Las anteriores a la v12 se borran (decisión del usuario).
+const hasDetail = (r) => !!r && Array.isArray(r.st) && r.st.length > 0;
+{
+  const h = store.load('history', []);
+  const kept = Array.isArray(h) ? h.filter(hasDetail) : [];
+  if (!Array.isArray(h) || kept.length !== h.length) store.save('history', kept);
+}
+
 // Fundamental de la mano izquierda: octava exacta o cualquier octava en un rango.
 const ROOT_RANGES = { exact: null, c2: [36, 48], c1: [24, 48] };
 
@@ -1263,7 +1272,7 @@ async function restoreBackup(file) {
   // Historial: se juntan el actual y el de la copia (nada se pierde).
   const key = (r) => `${r.date}|${r.score}|${r.mode}`;
   const merged = new Map(store.load('history', []).map((r) => [key(r), r]));
-  for (const r of data.history) if (r && r.date) merged.set(key(r), r);
+  for (const r of data.history) if (r && r.date && hasDetail(r)) merged.set(key(r), r);
   const history = [...merged.values()].sort((x, y) => String(x.date).localeCompare(String(y.date)));
   store.save('history', history.slice(-500));
   // Ajustes: los de la copia, pero sin cambiar la partitura abierta.
