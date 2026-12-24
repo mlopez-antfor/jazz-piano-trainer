@@ -158,17 +158,47 @@ export class ScaleView {
         if (hi > 0 && groups.length) { staves.push({ sep: true }); }
         for (const g of groups) staves.push({ ...g, hand: hand.key });
       });
-      // Colocar cada pentagrama según el alcance de sus notas y dedos.
+      // Colocar los pentagramas. Misma mano: sol y fa a la distancia de un
+      // sistema de piano (entre la última línea de sol y la primera de fa,
+      // dos espacios: el Do central en su línea adicional). Manos distintas:
+      // más separadas. Los dedos van en una fila por mano: la derecha encima
+      // de su pentagrama de arriba, la izquierda debajo del de abajo.
+      const reach = (st) => {
+        let hi = st.bottom + 8;
+        let lo = st.bottom;
+        let ottava = false;
+        for (const d of st.list) if (d) {
+          if (d.ottava) ottava = true;
+          const up = d.pos < st.bottom + 4;
+          hi = Math.max(hi, d.pos + (up ? 7 : 1));
+          lo = Math.min(lo, d.pos - (up ? 1 : 7));
+        }
+        return { hi, lo, ottava };
+      };
+      let prev = null;
       for (const st of staves) {
-        if (st.sep) { st.y = y + 6; y += 14; continue; }
-        let lo = st.bottom - 2;
-        let hi = st.bottom + 10;
-        for (const d of st.list) if (d) { lo = Math.min(lo, d.pos - (st.hand === 'l' ? 9 : 2)); hi = Math.max(hi, d.pos + (st.hand === 'r' ? 10 : 2)); }
-        const above = (hi - (st.bottom + 8)) * (S / 2) + (st.hand === 'r' ? 10 : 2);
-        const below = (st.bottom - lo) * (S / 2) + (st.hand === 'l' ? 12 : 2);
-        st.top = y + Math.max(above, 6);
+        if (st.sep) { st.y = y + 16; y += 32; prev = null; continue; }
+        const r = reach(st);
+        const sameHand = prev && prev.hand === st.hand;
+        // Encima: líneas adicionales y plicas, la fila de dedos (derecha) y el 8va.
+        const above = (r.hi - (st.bottom + 8)) * (S / 2) + (!sameHand && st.hand === 'r' ? 26 : 4) + (r.ottava ? 22 : 0);
+        st.top = sameHand ? prev.bottomY + 2 * S : y + Math.max(above, 4);
         st.bottomY = st.top + 4 * S;
-        y = st.bottomY + Math.max(below, 6) + 4;
+        st.lowY = st.bottomY + (st.bottom - r.lo) * (S / 2); // lo más bajo que dibuja
+        st.highY = st.top - (r.hi - (st.bottom + 8)) * (S / 2);
+        y = Math.max(st.bottomY, st.lowY) + 6;
+        prev = st;
+        const isLastOfHand = (() => { const i = staves.indexOf(st); const n = staves[i + 1]; return !n || n.sep || n.hand !== st.hand; })();
+        if (isLastOfHand && st.hand === 'l') y += 22; // fila de dedos de la izquierda
+      }
+      // Fila de dedos de cada mano.
+      for (const hand of ['r', 'l']) {
+        const mine = staves.filter((st) => !st.sep && st.hand === hand);
+        if (!mine.length) continue;
+        const laneY = hand === 'r'
+          ? Math.min(mine[0].top - 8, mine[0].highY - 10)
+          : Math.max(mine[mine.length - 1].bottomY + 18, ...mine.map((st) => st.lowY + 16));
+        for (const st of mine) st.laneY = laneY;
       }
       const rowBottom = y;
       cols.forEach((c) => {
@@ -220,10 +250,7 @@ export class ScaleView {
       const sy2 = up ? yN - 3.4 * S : yN + 3.4 * S;
       c.g.appendChild(el('line', { class: 'sv-stem', x1: sx, x2: sx, y1: yN, y2: sy2 }));
       if (d.n.finger != null) {
-        const fy = st.hand === 'r'
-          ? Math.min(st.top - 6, (up ? sy2 : yN) - 9)
-          : Math.max(st.bottomY + 16, (up ? yN : sy2) + 16);
-        c.g.appendChild(el('text', { class: 'sv-finger ' + (st.hand === 'r' ? 'rh' : 'lh'), x: c.x, y: fy }, String(d.n.finger)));
+        c.g.appendChild(el('text', { class: 'sv-finger ' + (st.hand === 'r' ? 'rh' : 'lh'), x: c.x, y: st.laneY }, String(d.n.finger)));
       }
       if (d.ottava && ottavaStart === null) ottavaStart = c.x;
       const next = st.list[i + 1];
@@ -235,7 +262,7 @@ export class ScaleView {
   }
 
   _ottava(svg, st, x1, x2) {
-    const yo = st.top - 30;
+    const yo = (st.laneY != null ? Math.min(st.laneY, st.top) : st.top) - 20;
     svg.appendChild(el('text', { class: 'sv-8va', x: x1 - 8, y: yo }, '8va'));
     svg.appendChild(el('line', { class: 'sv-8va-line', x1: x1 + 18, x2, y1: yo - 4, y2: yo - 4 }));
     svg.appendChild(el('line', { class: 'sv-8va-line', x1: x2, x2, y1: yo - 4, y2: yo + 4 }));
