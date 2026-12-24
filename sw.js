@@ -3,7 +3,7 @@
 // Estrategia: primero la red (así siempre llega la última versión) y, si no
 // hay conexión, la copia guardada. Las muestras de piano no cambian: primero
 // la copia.
-const CACHE = 'jpt-v18';
+const CACHE = 'jpt-v19';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
@@ -24,7 +24,9 @@ self.addEventListener('fetch', (e) => {
       if (hit) return hit;
     }
     try {
-      const res = await fetch(req);
+      // Siempre preguntar al servidor si hay versión nueva (si no, la caché del
+      // navegador podría servir archivos de la versión anterior).
+      const res = await fetch(req, { cache: 'no-cache' });
       if (res.ok && res.status === 200) cache.put(req, res.clone());
       return res;
     } catch (err) {

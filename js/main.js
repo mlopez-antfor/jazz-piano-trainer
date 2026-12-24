@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange } from './midi.js';
-import { parseMusicXML } from './score.js';
-import { Keyboard } from './keyboard.js';
-import { WaitPractice } from './practice.js';
-import * as store from './storage.js';
-import * as lib from './library.js';
-import { LeadSheet } from './leadsheet.js';
-import { ScaleView } from './scaleview.js';
-import { detectChord } from './chords.js';
-import { TempoPractice } from './tempo.js';
-import * as audio from './audio.js';
-import { Backing } from './backing.js';
+import { initMidi, onNoteOn, onNoteOff, onStateChange } from './midi.js?v=19';
+import { parseMusicXML } from './score.js?v=19';
+import { Keyboard } from './keyboard.js?v=19';
+import { WaitPractice } from './practice.js?v=19';
+import * as store from './storage.js?v=19';
+import * as lib from './library.js?v=19';
+import { LeadSheet } from './leadsheet.js?v=19';
+import { ScaleView } from './scaleview.js?v=19';
+import { detectChord } from './chords.js?v=19';
+import { TempoPractice } from './tempo.js?v=19';
+import * as audio from './audio.js?v=19';
+import { Backing } from './backing.js?v=19';
 
 const $ = (id) => document.getElementById(id);
 
