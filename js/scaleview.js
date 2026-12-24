@@ -90,11 +90,9 @@ export class ScaleView {
       this.keysEl.appendChild(b);
       this.keys[h.index] = b;
     });
-    this.title = document.createElement('div');
-    this.title.className = 'sv-title';
     this.staffBox = document.createElement('div');
     this.staffBox.className = 'sv-staff';
-    this.container.append(this.title, this.staffBox);
+    this.container.append(this.staffBox);
     this._showScale(0, true);
   }
 
@@ -109,33 +107,19 @@ export class ScaleView {
     if (!this.score || (h === this.shown && !force)) return;
     this.shown = h;
     this.keys.forEach((k, i) => k && k.classList.toggle('current', i === h));
-    this._renderTitle();
     this._draw(this.byScale[h] || []);
   }
 
-  _renderTitle() {
-    const h = this.shown;
-    const sym = this.score.harmonies[h] ? this.score.harmonies[h].symbol : '';
-    this.title.textContent = sym ? `${sym} · ${ScaleView.scaleTitle(sym)}` : '';
-    const s = this.stats && this.stats.get(h);
-    if (s) {
-      const st = document.createElement('span');
-      const r = Math.round(s.real);
-      st.className = 'sv-title-stat ls-stat' + (r >= 95 ? ' great' : r >= 85 ? ' good' : '');
-      st.textContent = `Exacto ${Math.round(s.exact)}% · Real ${r}%`;
-      this.title.appendChild(st);
-    }
-  }
-
   // ---------- Dibujo del pentagrama ----------
+  // Sin cambios de clave dentro de un pentagrama (decisión del usuario): cada
+  // mano tiene su clave de sol y/o de fa según las notas que use (desde C4,
+  // sol; por debajo, fa), en pentagramas separados. Líneas grises entre manos
+  // y entre la subida y la bajada.
   _draw(evs) {
     this.staffBox.textContent = '';
     this.cols.clear();
     this.currentCol = null;
     if (!evs.length) return;
-    const showR = this.hand !== 'lh';
-    const showL = this.hand !== 'rh';
-    // Armadura a partir de las 7 primeras notas.
     const names = evs.slice(0, 7).map((ev) => (ev.notes[0].name || ''));
     const sharps = names.filter((n) => n.includes('♯')).length;
     const flats = names.filter((n) => n.includes('♭')).length;
@@ -143,139 +127,118 @@ export class ScaleView {
     const keyPos = sharps ? SHARP_POS : FLAT_POS;
     const x0 = 70 + keyCount * 11 + 12;
     const step = (W - x0 - 18) / PER_ROW;
-    const rows = [evs.slice(0, PER_ROW), evs.slice(PER_ROW)];
-
-    // Datos de cada nota: posición, clave (izquierda), 8va (derecha).
-    const prep = (ev) => {
-      const rh = ev.notes.find((n) => n.staff === 1);
-      const lh = ev.notes.find((n) => n.staff >= 2);
-      const out = { ev };
-      if (rh) {
-        let p = diaPos(rh);
-        const ottava = p >= 43; // de D6 hacia arriba, una octava más abajo con 8va
-        if (ottava) p -= 7;
-        out.r = { n: rh, pos: p, ottava };
-      }
-      if (lh) {
-        const treble = lh.midi >= 60; // la izquierda pasa a clave de sol desde C4
-        out.l = { n: lh, pos: diaPos(lh), treble };
-      }
-      return out;
-    };
-
-    // Altura de cada pentagrama según sus notas (líneas adicionales y dedos).
-    const extent = (items, bottom, key) => {
-      let lo = bottom - 4;
-      let hi = bottom + 12;
-      for (const it of items) {
-        const d = it[key];
-        if (!d) continue;
-        const b = key === 'l' && d.treble ? TREBLE_BOTTOM : bottom;
-        const rel = d.pos - b + bottom; // posición relativa a la clave del pentagrama
-        lo = Math.min(lo, rel - 4);
-        hi = Math.max(hi, rel + 8);
-      }
-      return { lo, hi };
-    };
+    const hands = [];
+    if (this.hand !== 'lh') hands.push({ key: 'r', pick: (ev) => ev.notes.find((n) => n.staff === 1) });
+    if (this.hand !== 'rh') hands.push({ key: 'l', pick: (ev) => ev.notes.find((n) => n.staff >= 2) });
 
     const svg = el('svg', { class: 'sv-svg', preserveAspectRatio: 'xMidYMin meet' });
-    let y = 6;
+    let y = 4;
+    const rows = [evs.slice(0, PER_ROW), evs.slice(PER_ROW)];
     rows.forEach((row, ri) => {
-      const items = row.map(prep);
+      if (ri > 0) { svg.appendChild(el('line', { class: 'sv-sep', x1: 4, x2: W - 4, y1: y + 4, y2: y + 4 })); y += 12; }
+      // Columnas (una por nota) para el resaltado y los colores.
+      const cols = row.map((ev, i) => ({ ev, x: x0 + step * (i + 0.5) }));
+      const rowTop = y;
       const staves = [];
-      if (showR) staves.push({ key: 'r', bottom: TREBLE_BOTTOM, clef: '𝄞', ext: extent(items, TREBLE_BOTTOM, 'r') });
-      if (showL) staves.push({ key: 'l', bottom: BASS_BOTTOM, clef: '𝄢', ext: extent(items, BASS_BOTTOM, 'l') });
-      const layout = [];
+      hands.forEach((hand, hi) => {
+        // Notas de esta mano repartidas entre sol (C4 o más) y fa (por debajo).
+        const notes = cols.map((c) => {
+          const n = hand.pick(c.ev);
+          if (!n) return null;
+          let pos = diaPos(n);
+          const treble = n.midi >= 60;
+          let ottava = false;
+          if (treble && hand.key === 'r' && pos >= 43) { ottava = true; pos -= 7; }
+          return { n, pos, treble, ottava };
+        });
+        const groups = [
+          { clef: 'treble', bottom: TREBLE_BOTTOM, list: notes.map((d) => (d && d.treble ? d : null)) },
+          { clef: 'bass', bottom: BASS_BOTTOM, list: notes.map((d) => (d && !d.treble ? d : null)) },
+        ].filter((g) => g.list.some(Boolean));
+        if (hi > 0 && groups.length) { staves.push({ sep: true }); }
+        for (const g of groups) staves.push({ ...g, hand: hand.key });
+      });
+      // Colocar cada pentagrama según el alcance de sus notas y dedos.
       for (const st of staves) {
-        const above = (st.ext.hi - (st.bottom + 8)) * (S / 2) + (st.key === 'r' ? 20 : 4);
-        const below = (st.bottom - st.ext.lo) * (S / 2) + (st.key === 'l' ? 22 : 6);
-        const top = y + above;
-        const bottomY = top + 4 * S;
-        layout.push({ ...st, top, bottomY });
-        y = bottomY + below + 6;
+        if (st.sep) { st.y = y + 6; y += 14; continue; }
+        let lo = st.bottom - 2;
+        let hi = st.bottom + 10;
+        for (const d of st.list) if (d) { lo = Math.min(lo, d.pos - (st.hand === 'l' ? 9 : 2)); hi = Math.max(hi, d.pos + (st.hand === 'r' ? 10 : 2)); }
+        const above = (hi - (st.bottom + 8)) * (S / 2) + (st.hand === 'r' ? 10 : 2);
+        const below = (st.bottom - lo) * (S / 2) + (st.hand === 'l' ? 12 : 2);
+        st.top = y + Math.max(above, 6);
+        st.bottomY = st.top + 4 * S;
+        y = st.bottomY + Math.max(below, 6) + 4;
       }
-      // Columnas resaltables: una por nota, de arriba abajo de la línea.
-      const rowTop = layout[0].top - 30;
-      const rowBottom = layout[layout.length - 1].bottomY + 36;
-      items.forEach((it, i) => {
-        const x = x0 + step * (i + 0.5);
-        const g = el('g', { class: 'sv-col', 'data-ev': it.ev.index });
-        g.appendChild(el('rect', { class: 'sv-band', x: x - step / 2 + 1, y: rowTop, width: step - 2, height: rowBottom - rowTop, rx: 6 }));
-        it.g = g;
-        it.x = x;
+      const rowBottom = y;
+      cols.forEach((c) => {
+        const g = el('g', { class: 'sv-col', 'data-ev': c.ev.index });
+        g.appendChild(el('rect', { class: 'sv-band', x: c.x - step / 2 + 1, y: rowTop, width: step - 2, height: rowBottom - rowTop, rx: 6 }));
+        c.g = g;
         svg.appendChild(g);
-        this.cols.set(it.ev.index, g);
-        const res = this.results.get(it.ev.index);
+        this.cols.set(c.ev.index, g);
+        const res = this.results.get(c.ev.index);
         if (res) g.classList.add('res-' + res);
       });
-      for (const st of layout) this._drawStaff(svg, st, items, keyCount, keyPos, x0, step, ri);
-      y += 12;
+      let first = true;
+      for (const st of staves) {
+        if (st.sep) { svg.appendChild(el('line', { class: 'sv-sep sv-sep-hand', x1: 40, x2: W - 40, y1: st.y, y2: st.y })); continue; }
+        this._drawStaff(svg, st, cols, keyCount, keyPos, step, first ? ri : -1);
+        first = false;
+      }
+      y += 6;
     });
     svg.setAttribute('viewBox', `0 0 ${W} ${Math.ceil(y)}`);
     this.staffBox.appendChild(svg);
   }
 
-  _drawStaff(svg, st, items, keyCount, keyPos, x0, step, rowIndex) {
-    const yOf = (pos, bottom) => st.bottomY - (pos - bottom) * (S / 2);
+  _drawStaff(svg, st, cols, keyCount, keyPos, step, rowLabel) {
+    const yOf = (pos) => st.bottomY - (pos - st.bottom) * (S / 2);
     for (let i = 0; i < 5; i++) svg.appendChild(el('line', { class: 'sv-line', x1: 8, x2: W - 8, y1: st.top + i * S, y2: st.top + i * S }));
     svg.appendChild(el('line', { class: 'sv-line', x1: 8, x2: 8, y1: st.top, y2: st.bottomY }));
     svg.appendChild(el('line', { class: 'sv-line', x1: W - 8, x2: W - 8, y1: st.top, y2: st.bottomY }));
-    // Clave y armadura
-    const clefY = st.key === 'r' ? st.bottomY + 9 : st.top + 3 * S + 3;
-    svg.appendChild(el('text', { class: 'sv-clef', x: 12, y: clefY, style: `font-size:${st.key === 'r' ? 78 : 52}px` }, st.clef));
-    const keyOff = st.key === 'r' ? 0 : -14;
+    const treble = st.clef === 'treble';
+    svg.appendChild(el('text', { class: 'sv-clef', x: 12, y: treble ? st.bottomY + 9 : st.top + 3 * S + 3, style: `font-size:${treble ? 78 : 52}px` }, treble ? '𝄞' : '𝄢'));
+    const keyOff = treble ? 0 : -14;
     for (let k = 0; k < keyCount; k++) {
-      const p = keyPos[k] + keyOff;
-      svg.appendChild(el('text', { class: 'sv-acc', x: 70 + k * 11, y: yOf(p, st.bottom) + 5 }, keyPos === SHARP_POS ? '♯' : '♭'));
+      svg.appendChild(el('text', { class: 'sv-acc', x: 70 + k * 11, y: yOf(keyPos[k] + keyOff) + 5 }, keyPos === SHARP_POS ? '♯' : '♭'));
     }
-    if (st.key === 'r') svg.appendChild(el('text', { class: 'sv-rowlabel', x: 14, y: st.top - 14 }, rowIndex === 0 ? 'Sube' : 'Baja'));
-
-    let inTreble = false; // izquierda: clave de sol en curso
+    if (rowLabel >= 0) svg.appendChild(el('text', { class: 'sv-rowlabel', x: 12, y: st.top - 8 }, rowLabel === 0 ? 'Sube' : 'Baja'));
     let ottavaStart = null;
-    items.forEach((it, i) => {
-      const d = it[st.key];
-      if (!d) return;
-      if (st.key === 'l') {
-        if (d.treble !== inTreble) {
-          // Cambio de clave entre esta nota y la anterior.
-          inTreble = d.treble;
-          svg.appendChild(el('text', { class: 'sv-clef sv-clef-small', x: it.x - step * 0.7, y: inTreble ? st.bottomY + 6 : st.top + 3 * S + 2, style: `font-size:${inTreble ? 52 : 36}px` }, inTreble ? '𝄞' : '𝄢'));
-        }
+    st.list.forEach((d, i) => {
+      const c = cols[i];
+      if (!d) {
+        if (ottavaStart !== null) this._ottava(svg, st, ottavaStart, c.x - step + 8), ottavaStart = null;
+        return;
       }
-      // Posición en el pentagrama dibujado (las líneas son las mismas).
-      const pos = st.key === 'l' && inTreble ? d.pos - TREBLE_BOTTOM + st.bottom : d.pos;
-      const yN = yOf(pos, st.bottom);
-      // Líneas adicionales
-      for (let p = st.bottom - 2; p >= pos; p -= 2) svg.appendChild(el('line', { class: 'sv-line', x1: it.x - 10, x2: it.x + 10, y1: yOf(p, st.bottom), y2: yOf(p, st.bottom) }));
-      for (let p = st.bottom + 10; p <= pos; p += 2) svg.appendChild(el('line', { class: 'sv-line', x1: it.x - 10, x2: it.x + 10, y1: yOf(p, st.bottom), y2: yOf(p, st.bottom) }));
-      // Cabeza y plica
-      const mid = st.bottom + 4;
-      const up = pos < mid;
-      it.g.appendChild(el('ellipse', { class: 'sv-head', cx: it.x, cy: yN, rx: 6.6, ry: 4.8, transform: `rotate(-20 ${it.x} ${yN})` }));
-      const sx = up ? it.x + 6 : it.x - 6;
+      const yN = yOf(d.pos);
+      for (let p = st.bottom - 2; p >= d.pos; p -= 2) svg.appendChild(el('line', { class: 'sv-line', x1: c.x - 10, x2: c.x + 10, y1: yOf(p), y2: yOf(p) }));
+      for (let p = st.bottom + 10; p <= d.pos; p += 2) svg.appendChild(el('line', { class: 'sv-line', x1: c.x - 10, x2: c.x + 10, y1: yOf(p), y2: yOf(p) }));
+      const up = d.pos < st.bottom + 4;
+      c.g.appendChild(el('ellipse', { class: 'sv-head', cx: c.x, cy: yN, rx: 6.6, ry: 4.8, transform: `rotate(-20 ${c.x} ${yN})` }));
+      const sx = up ? c.x + 6 : c.x - 6;
       const sy2 = up ? yN - 3.4 * S : yN + 3.4 * S;
-      it.g.appendChild(el('line', { class: 'sv-stem', x1: sx, x2: sx, y1: yN, y2: sy2 }));
-      // Digitación: derecha encima, izquierda debajo.
+      c.g.appendChild(el('line', { class: 'sv-stem', x1: sx, x2: sx, y1: yN, y2: sy2 }));
       if (d.n.finger != null) {
-        const fy = st.key === 'r'
+        const fy = st.hand === 'r'
           ? Math.min(st.top - 6, (up ? sy2 : yN) - 9)
-          : Math.max(st.bottomY + 18, (up ? yN : sy2) + 17);
-        it.g.appendChild(el('text', { class: 'sv-finger ' + (st.key === 'r' ? 'rh' : 'lh'), x: it.x, y: fy }, String(d.n.finger)));
+          : Math.max(st.bottomY + 16, (up ? yN : sy2) + 16);
+        c.g.appendChild(el('text', { class: 'sv-finger ' + (st.hand === 'r' ? 'rh' : 'lh'), x: c.x, y: fy }, String(d.n.finger)));
       }
-      // 8va (derecha)
-      if (st.key === 'r') {
-        if (d.ottava && ottavaStart === null) ottavaStart = it.x;
-        const next = items[i + 1] && items[i + 1].r;
-        if (ottavaStart !== null && (!d.ottava || !next || !next.ottava)) {
-          const x2 = d.ottava ? it.x + 8 : it.x - step + 8;
-          const yo = st.top - 30;
-          svg.appendChild(el('text', { class: 'sv-8va', x: ottavaStart - 8, y: yo }, '8va'));
-          svg.appendChild(el('line', { class: 'sv-8va-line', x1: ottavaStart + 18, x2: x2, y1: yo - 4, y2: yo - 4 }));
-          svg.appendChild(el('line', { class: 'sv-8va-line', x1: x2, x2: x2, y1: yo - 4, y2: yo + 4 }));
-          ottavaStart = null;
-        }
+      if (d.ottava && ottavaStart === null) ottavaStart = c.x;
+      const next = st.list[i + 1];
+      if (ottavaStart !== null && (!next || !next.ottava)) {
+        this._ottava(svg, st, ottavaStart, d.ottava ? c.x + 8 : c.x - step + 8);
+        ottavaStart = null;
       }
     });
+  }
+
+  _ottava(svg, st, x1, x2) {
+    const yo = st.top - 30;
+    svg.appendChild(el('text', { class: 'sv-8va', x: x1 - 8, y: yo }, '8va'));
+    svg.appendChild(el('line', { class: 'sv-8va-line', x1: x1 + 18, x2, y1: yo - 4, y2: yo - 4 }));
+    svg.appendChild(el('line', { class: 'sv-8va-line', x1: x2, x2, y1: yo - 4, y2: yo + 4 }));
   }
 
   /** @param {{index:number, harmonyIndex:number}|null} ev */
@@ -331,7 +294,6 @@ export class ScaleView {
       k.classList.toggle('stat-low', r >= 0 && r < 85);
       k.title = ScaleView.scaleTitle(k.textContent) + (s ? ` · Exacto ${Math.round(s.exact)}% · Real ${r}%` : '');
     });
-    if (this.score && this.shown >= 0) this._renderTitle();
   }
 
   fit() {}
