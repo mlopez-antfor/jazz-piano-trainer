@@ -28,7 +28,9 @@ export function evaluate(expected, pressed, opts = {}) {
     flex: flexRoot && n.staff >= 2,
     matched: null,
   }));
-  const remaining = new Set(pressed.keys());
+  // ignoreStale (escalas): las notas que siguen pulsadas de antes no cuentan
+  // para nada; al tocar ligado es normal soltar la anterior un poco tarde.
+  const remaining = new Set([...pressed.keys()].filter((m) => !opts.ignoreStale || pressed.get(m)));
 
   // 1) Coincidencias exactas.
   for (const e of exp) {

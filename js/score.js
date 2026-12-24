@@ -179,7 +179,10 @@ export function parseMusicXML(text) {
               notesByTime.set(key, ev);
             }
             if (!ev.notes.some((n) => n.midi === midi)) {
-              ev.notes.push({ midi, staff, part: partIndex });
+              // name: nota escrita (p. ej. «C♭»); finger: digitación si la trae.
+              const tech = child(child(el, 'notations') || el, 'technical');
+              const fing = tech ? childText(tech, 'fingering') : null;
+              ev.notes.push({ midi, staff, part: partIndex, name: step + accidental(alter), finger: fing ? Number(fing) || fing : null });
             }
             ev.durQ = Math.max(ev.durQ, duration / divisions);
             break;
@@ -229,5 +232,9 @@ export function parseMusicXML(text) {
     ev.notes.sort((a, b) => a.midi - b.midi);
   });
 
-  return { title, tempo, measures, harmonies: uniqueHarmonies, events };
+  // Comentarios que trae el propio archivo (texto inicial editable en la app).
+  const commentEl = [...doc.getElementsByTagName('miscellaneous-field')].find((f) => f.getAttribute('name') === 'comentarios');
+  const comment = commentEl ? commentEl.textContent.trim() : '';
+
+  return { title, tempo, measures, harmonies: uniqueHarmonies, events, comment };
 }

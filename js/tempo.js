@@ -199,7 +199,10 @@ export class TempoPractice {
 
     let changed = false;
     const nowQ = this._q(t);
-    while (this.running && this._eventQ(this.pending) - EARLY / this.spb <= nowQ) {
+    // earlyBeats (escalas): se acepta la nota algo antes de su tiempo; si no,
+    // un margen fijo pequeño.
+    const earlyQ = this.opts.earlyBeats != null ? this.opts.earlyBeats : EARLY / this.spb;
+    while (this.running && this._eventQ(this.pending) - earlyQ <= nowQ) {
       this._advance(this.pending);
       changed = true;
     }

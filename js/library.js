@@ -49,11 +49,14 @@ function tx(mode, fn, storeName = STORE) {
   }));
 }
 
-/** @returns {Promise<Array<{name:string, added:number}>>} sin el XML */
+/**
+ * @returns {Promise<Array<{name:string, added:number, mode:string}>>} sin el XML.
+ * mode: modo de práctica al que pertenece ('acordes' si es de antes de los modos).
+ */
 export async function listScores() {
   const all = await tx('readonly', (s) => s.getAll());
   return (all || [])
-    .map(({ name, added }) => ({ name, added }))
+    .map(({ name, added, mode }) => ({ name, added, mode: mode || 'acordes' }))
     .sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
 }
 
@@ -64,9 +67,9 @@ export async function getScoreXml(name) {
 }
 
 /** @returns {Promise<boolean>} true si sustituyó a una existente */
-export async function putScore(name, xml) {
+export async function putScore(name, xml, mode = 'acordes') {
   const existed = (await tx('readonly', (s) => s.count(name))) > 0;
-  await tx('readwrite', (s) => s.put({ name, xml, added: Date.now() }));
+  await tx('readwrite', (s) => s.put({ name, xml, mode, added: Date.now() }));
   return existed;
 }
 

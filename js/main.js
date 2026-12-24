@@ -5,6 +5,7 @@ import { WaitPractice } from './practice.js';
 import * as store from './storage.js';
 import * as lib from './library.js';
 import { LeadSheet } from './leadsheet.js';
+import { ScaleView } from './scaleview.js';
 import { detectChord } from './chords.js';
 import { TempoPractice } from './tempo.js';
 import * as audio from './audio.js';
@@ -46,6 +47,10 @@ const settings = {
   volAudio: 1,         // 1 = volumen del iPad; 0..2
   volChord: 1,
   audioByScore: {},    // nombre de partitura -> {file, tempo}: audio de iReal
+  practiceMode: 'acordes', // 'escalas' | 'acordes' (Opciones → Modo de práctica)
+  hand: 'rh',          // escalas: 'rh' | 'lh' | 'both'
+  lastScoreByMode: {}, // modo -> última partitura abierta
+  notes: {},           // comentarios editables por partitura ('modo|nombre' -> texto)
   ...store.load('settings', {}),
 };
 if (settings.flexRoot === false && !store.load('settings', {}).rootRange) settings.rootRange = 'exact'; // ajuste antiguo
@@ -55,13 +60,24 @@ delete settings.latch;
 if (!(settings.rootRange in ROOT_RANGES)) settings.rootRange = 'c2';
 if (settings.mode !== 'tempo') settings.mode = 'wait';
 if (![1, 2, 3].includes(settings.marginBeats)) settings.marginBeats = 1; // ½ tiempo ya no existe
+if (!['escalas', 'acordes'].includes(settings.practiceMode)) settings.practiceMode = 'acordes';
+if (!['rh', 'lh', 'both'].includes(settings.hand)) settings.hand = 'rh';
+settings.lastScoreByMode = settings.lastScoreByMode || {};
+settings.notes = settings.notes || {};
 function saveSettings() { store.save('settings', settings); }
+
+const isScales = () => settings.practiceMode === 'escalas';
+// Escalas en A tempo: la nota se acepta medio tiempo antes o después (negras).
+const SCALE_WINDOW = 0.45;
 
 const TEMPO_MIN = 30;
 const TEMPO_MAX = 300;
 const TEMPO_STEP = 5;
 
 function matchOptions() {
+  // Escalas: octava exacta en las dos manos y sin contar la nota anterior que
+  // sigue pulsada (tocar ligado).
+  if (isScales()) return { flexRoot: false, ignoreStale: true };
   const range = ROOT_RANGES[settings.rootRange];
   return range ? { flexRoot: true, rootRange: range } : { flexRoot: false };
 }
@@ -81,7 +97,9 @@ function nameFromFile(file) {
 
 async function refreshLibrary() {
   try {
-    library = (await lib.listScores()).map((x) => ({ id: 'i:' + x.name, name: x.name }));
+    library = (await lib.listScores())
+      .filter((x) => x.mode === settings.practiceMode)
+      .map((x) => ({ id: 'i:' + x.name, name: x.name }));
   } catch (err) {
     library = [];
     showMessage(err.message, true);
@@ -107,7 +125,7 @@ async function selectScore(id) {
   resetDeleteButton();
   const entry = library.find((s) => s.id === id) || library[0];
   $('btn-delete').disabled = !entry;
-  if (!entry) { score = null; leadsheet.load(null); applyRegion(); return; }
+  if (!entry) { score = null; view().load(null); applyRegion(); updateNotesButton(); return; }
   $('score-select').value = entry.id;
   try {
     const parsed = parseMusicXML(await lib.getScoreXml(entry.name));
@@ -118,16 +136,18 @@ async function selectScore(id) {
     score = parsed;
     loop = null;
     setupKeyboardRange(score.events);
-    leadsheet.load(score);
+    view().load(score);
     applyRegion();
     settings.lastScore = entry.id;
+    settings.lastScoreByMode[settings.practiceMode] = entry.id;
+    updateNotesButton();
     saveSettings();
     updateBackingSource();
     renderHistory();
   } catch (err) {
     if (token !== loadToken) return;
     score = null;
-    leadsheet.load(null);
+    view().load(null);
     applyRegion();
     showMessage(err.message, true);
   }
@@ -161,7 +181,9 @@ async function importFiles(files) {
       const xml = await file.text();
       const score = parseMusicXML(xml); // validar antes de guardar
       if (!score.events.length) throw new Error('no tiene notas (solo cifrados)');
-      (await lib.putScore(name, xml) ? replaced : added).push(name);
+      (await lib.putScore(name, xml, settings.practiceMode) ? replaced : added).push(name);
+      // Comentarios que trae el archivo: texto inicial si aún no hay ninguno.
+      if (score.comment && !settings.notes[notesKey(name)]) { settings.notes[notesKey(name)] = score.comment; saveSettings(); }
     } catch (err) {
       errors.push(`${name}: ${err.message}`);
     }
@@ -246,7 +268,17 @@ function practiceGroups(sub, measures) {
     const last = score.measures[ms[ms.length - 1]];
     groups.push({ evs, startQ: first.startQ, lenQ: last.startQ + last.lengthQ - first.startQ });
   };
-  if (loop && loop.kind !== 'free') {
+  if (isScales()) {
+    // Cada escala es un grupo (aleatorio = escalas en otro orden).
+    const byScale = new Map();
+    for (const mi of measures) {
+      const ev = score.events.find((e) => e.measureIndex === mi);
+      const h = ev ? ev.harmonyIndex : -1;
+      if (!byScale.has(h)) byScale.set(h, []);
+      byScale.get(h).push(mi);
+    }
+    for (const ms of byScale.values()) add(ms);
+  } else if (loop && loop.kind !== 'free') {
     for (const mi of measures) add([mi]);
   } else {
     const byRow = new Map();
@@ -290,12 +322,13 @@ function flash() {
 function onPracticeEvent(e) {
   if (e.type === 'success') flash();
   if (e.type === 'result') {
-    leadsheet.setResult(e.event.harmonyIndex, e.result);
-    roundRes[e.event.harmonyIndex] = e.result;
-    if (e.hits !== undefined) roundStats[e.event.harmonyIndex] = [e.exact ? 1 : 0, e.hits, e.misses];
+    const k = resKey(e.event);
+    view().setResult(k, e.result);
+    roundRes[k] = e.result;
+    if (e.hits !== undefined) roundStats[k] = [e.exact ? 1 : 0, e.hits, e.misses];
     if (settings.mode === 'tempo' && e.result !== 'miss') flash();
   }
-  if (e.type === 'newpass') { leadsheet.clearResults(); roundRes = {}; roundStats = {}; }
+  if (e.type === 'newpass') { view().clearResults(); roundRes = {}; roundStats = {}; }
   if (e.type === 'ended') {
     // A tempo terminó la partitura: parar también el audio.
     clearInterval(tickTimer);
@@ -331,6 +364,9 @@ let roundRes = {};
 let roundStats = {};
 const RES_CODE = { ok: 'o', late: 'l', miss: 'm' };
 const RES_NAME = { o: 'ok', l: 'late', m: 'miss' };
+// Los resultados van por cifrado en acordes y por nota (evento) en escalas.
+const resKey = (ev) => (isScales() ? ev.index : ev.harmonyIndex);
+const resSlots = () => (!score ? [] : isScales() ? score.events.map((e) => e.index) : score.harmonies.map((h) => h.index));
 
 function roundFinished(e) {
   const fmt = (v) => (v === null ? '—' : Math.round(v) + '%');
@@ -347,9 +383,11 @@ function roundFinished(e) {
     real: e.real,
     chords: e.stats.done,
     // Un carácter por cifrado: o = verde, l = naranja, m = rojo, . = sin tocar.
-    res: score ? score.harmonies.map((h) => RES_CODE[roundRes[h.index]] || '.').join('') : '',
-    // Por cifrado: [a la primera, notas bien, notas mal] o null si no se tocó.
-    st: score ? score.harmonies.map((h) => roundStats[h.index] || null) : [],
+    res: resSlots().map((i) => RES_CODE[roundRes[i]] || '.').join(''),
+    // Por cifrado (o por nota en escalas): [a la primera, notas bien, notas mal] o null.
+    st: resSlots().map((i) => roundStats[i] || null),
+    pmode: settings.practiceMode,
+    hand: isScales() ? settings.hand : null,
   });
   store.save('history', history.slice(-500));
   renderHistory();
@@ -381,6 +419,7 @@ const HISTORY_SHOWN = 40; // más de las que caben: el resto se recorta por abaj
 function historyRows() {
   return store.load('history', [])
     .filter((r) => sameScore(scoreKey(r.score), scoreKey(settings.lastScore)) && r.mode === settings.mode && !r.loop &&
+      (r.pmode || 'acordes') === settings.practiceMode && (!isScales() || r.hand === settings.hand) &&
       // En A tempo solo se compara lo hecho al mismo tempo (decisión del usuario).
       (settings.mode !== 'tempo' || r.tempo === settings.tempo))
     .slice(-HISTORY_SHOWN - 1);
@@ -430,11 +469,33 @@ function shownRows() {
   return visibleRows.slice(0, n || visibleRows.length);
 }
 
-/** @returns {Map<number, {exact:number, real:number}>} compás -> medias (0..100) */
+/**
+ * Acordes: compás -> medias. Escalas: escala (índice de cifrado) -> medias de
+ * todas sus notas.
+ * @returns {Map<number, {exact:number, real:number}>} (0..100)
+ */
 function measureStats() {
   const out = new Map();
   if (!score) return out;
   const rows = shownRows().filter((r) => Array.isArray(r.st) && r.st.length);
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  if (isScales()) {
+    for (const h of score.harmonies) {
+      const ex = [];
+      const re = [];
+      for (const ev of score.events) {
+        if (ev.harmonyIndex !== h.index) continue;
+        for (const r of rows) {
+          const s = r.st[ev.index];
+          if (!s) continue;
+          ex.push(s[0] * 100);
+          if (s[1] + s[2] > 0) re.push((100 * s[1]) / (s[1] + s[2]));
+        }
+      }
+      if (ex.length) out.set(h.index, { exact: avg(ex), real: re.length ? avg(re) : 0 });
+    }
+    return out;
+  }
   for (const [mi] of score.measures.entries()) {
     const hs = score.harmonies.filter((h) => h.measureIndex === mi);
     const ex = [];
@@ -447,16 +508,13 @@ function measureStats() {
         if (s[1] + s[2] > 0) re.push((100 * s[1]) / (s[1] + s[2]));
       }
     }
-    if (ex.length) {
-      const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-      out.set(mi, { exact: avg(ex), real: re.length ? avg(re) : 0 });
-    }
+    if (ex.length) out.set(mi, { exact: avg(ex), real: re.length ? avg(re) : 0 });
   }
   return out;
 }
 
 function updateStats() {
-  leadsheet.setStats(statsOn ? measureStats() : null);
+  view().setStats(statsOn ? measureStats() : null);
   $('btn-stats').classList.toggle('selected', statsOn);
 }
 $('btn-stats').addEventListener('click', () => {
@@ -471,10 +529,10 @@ window.addEventListener('resize', () => { if (statsOn) updateStats(); });
 let shownRound = null;
 function isRunning() { return settings.mode === 'tempo' ? tempo.running : wait.active; }
 function showRound(row) {
-  leadsheet.clearResults();
+  view().clearResults();
   shownRound = row && row.res ? row.date : null;
   if (shownRound) {
-    [...row.res].forEach((ch, i) => { if (RES_NAME[ch]) leadsheet.setResult(i, RES_NAME[ch]); });
+    [...row.res].forEach((ch, i) => { if (RES_NAME[ch]) view().setResult(i, RES_NAME[ch]); });
     const d = new Date(row.date);
     showMessage(`Ronda del ${d.getDate()}/${d.getMonth() + 1} a las ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`);
   } else if (row) {
@@ -500,12 +558,26 @@ document.querySelector('.scores').addEventListener('click', () => {
   showRound(last && last.date !== shownRound ? last : null);
 });
 
+// Escalas: solo las notas de la mano elegida (pentagrama 1 = derecha,
+// 2 = izquierda; juntas = las dos). Acordes: todos los eventos.
+function practiceEvents() {
+  if (!score) return [];
+  if (!isScales() || settings.hand === 'both') return score.events;
+  const want = settings.hand === 'rh' ? (n) => n.staff === 1 : (n) => n.staff >= 2;
+  const out = [];
+  for (const ev of score.events) {
+    const notes = ev.notes.filter(want);
+    if (notes.length) out.push({ ...ev, notes });
+  }
+  return out;
+}
+
 // Eventos de la región que se practica (toda la partitura o el bucle).
 /** @param {boolean} keepRunning si el ejercicio estaba en marcha, seguir (bucle, aleatorio) */
 function applyRegion(keepRunning = false) {
   const wasRunning = keepRunning && (settings.mode === 'tempo' ? tempo.running : wait.active);
   stopAll();
-  const events = score ? score.events : [];
+  const events = practiceEvents();
   let sub = events;
   let region = { startQ: 0, endQ: 0 };
   let order = null; // orden de cada pasada si no es el de la partitura
@@ -533,8 +605,8 @@ function applyRegion(keepRunning = false) {
   tempo.orderFor = reshuffle; // A tempo: otro orden en cada pasada
   // Sin bucle, la partitura se toca una vez y se para; con bucle, se repite.
   wait.repeat = tempo.repeat = backing.repeat = !!loop;
-  leadsheet.setLoop(loop ? loopMeasures() : null);
-  leadsheet.clearResults();
+  view().setLoop(loop ? loopMeasures() : null);
+  view().clearResults();
   updateControls();
   render();
   if (wasRunning) play(true);
@@ -553,7 +625,7 @@ function stopAll() {
   backing.stop();
   tempo.stop();
   wait.restart();
-  leadsheet.clearResults();
+  view().clearResults();
 }
 
 /** @param {boolean} keepMessage no borrar el mensaje (al seguir tras cambiar bucle o aleatorio) */
@@ -561,8 +633,8 @@ function play(keepMessage = false) {
   if (shownRound) {
     // Volver a los colores de la ronda en curso (si se estaba en pausa).
     shownRound = null;
-    leadsheet.clearResults();
-    for (const [i, r] of Object.entries(roundRes)) leadsheet.setResult(Number(i), r);
+    view().clearResults();
+    for (const [i, r] of Object.entries(roundRes)) view().setResult(Number(i), r);
     renderHistory();
   }
   audio.unlock();
@@ -570,7 +642,7 @@ function play(keepMessage = false) {
   if (settings.mode === 'wait') {
     wait.start();
   } else if (!tempo.running) {
-    leadsheet.clearResults();
+    view().clearResults();
     const withAudio = audioUsable() && !!backing.url;
     audioRun = withAudio;
     tempoOptions();
@@ -633,6 +705,11 @@ function updateControls() {
   $('loop-modes').hidden = !loop;
   $('btn-loop-free').classList.toggle('selected', !!loop && loop.kind === 'free');
   $('btn-loop-col').classList.toggle('selected', !!loop && loop.kind === 'col');
+  $('btn-loop-col').hidden = isScales(); // en escalas no hay columnas
+  for (const b of $('opt-hand').querySelectorAll('button')) {
+    b.classList.toggle('selected', b.dataset.hand === settings.hand);
+    b.disabled = running;
+  }
   $('btn-loop-weak').classList.toggle('selected', !!loop && loop.kind === 'weak');
   const a = currentAudio();
   const usable = audioUsable();
@@ -659,7 +736,7 @@ function updateControls() {
 // Solo en A tempo, tocando la partitura entera y en orden: con bucle o
 // aleatorio el audio de iReal no cuadraría (decisión del usuario).
 function audioUsable() {
-  return settings.mode === 'tempo' && !loop && !shuffle;
+  return settings.mode === 'tempo' && !loop && !shuffle && !isScales();
 }
 
 // Los audios se importan desde iCloud Drive y se guardan en el iPad, como
@@ -859,7 +936,7 @@ function render() {
   const practice = P();
   const ev = practice.current;
   const r = practice.lastEval;
-  leadsheet.setCurrent(ev);
+  view().setCurrent(ev);
   renderPlayed(ev);
 
   const states = new Map();
@@ -1016,7 +1093,13 @@ optChords.checked = settings.playChords;
 // usuario): si quiere piano, lo exporta en la propia base.
 let audioRun = false;
 function tempoOptions() {
-  tempo.setOptions({ metronome: settings.metronome, playChords: settings.playChords && !audioRun, marginBeats: settings.marginBeats });
+  tempo.setOptions({
+    metronome: settings.metronome,
+    playChords: settings.playChords && !audioRun,
+    // Escalas (negras): ventana de medio tiempo antes y después de cada nota.
+    marginBeats: isScales() ? SCALE_WINDOW : settings.marginBeats,
+    earlyBeats: isScales() ? SCALE_WINDOW : null,
+  });
 }
 optMetro.addEventListener('change', () => { settings.metronome = optMetro.checked; saveSettings(); tempoOptions(); });
 optChords.addEventListener('change', () => { settings.playChords = optChords.checked; saveSettings(); tempoOptions(); });
@@ -1141,7 +1224,21 @@ function currentMeasure() {
   const cur = P().current;
   return cur ? cur.measureIndex : 0;
 }
+// Escalas: compases de una escala (por su índice de cifrado).
+function scaleMeasures(h) {
+  const ms = score.events.filter((ev) => ev.harmonyIndex === h).map((ev) => ev.measureIndex);
+  return [Math.min(...ms), Math.max(...ms)];
+}
 function loopFree() {
+  if (isScales()) {
+    // La escala actual.
+    const cur = P().current;
+    const [a, b] = scaleMeasures(cur ? cur.harmonyIndex : 0);
+    loopSelecting = false;
+    setLoop({ kind: 'free', a, b, h: cur ? cur.harmonyIndex : 0 },
+      'Bucle en esta escala. Para elegir otras, toca la primera y la última casilla.');
+    return;
+  }
   // La línea actual (4 compases = una tonalidad).
   const a = currentMeasure() - (currentMeasure() % KEY_MEASURES);
   loopSelecting = false;
@@ -1157,6 +1254,7 @@ function loopColumn() {
 }
 $('btn-loop').addEventListener('click', () => {
   loopSelecting = false;
+  loopScaleStart = null;
   if (loop) {
     loop = null;
     showMessage('');
@@ -1171,7 +1269,11 @@ $('btn-loop-col').addEventListener('click', () => { if (loop && loop.kind !== 'c
 const WEAK_REAL = 85;
 $('btn-loop-weak').addEventListener('click', () => {
   if (!loop || loop.kind === 'weak') return;
-  const list = [...measureStats()].filter(([, s]) => s.real < WEAK_REAL).map(([mi]) => mi).sort((a, b) => a - b);
+  let list = [...measureStats()].filter(([, s]) => s.real < WEAK_REAL).map(([k]) => k).sort((a, b) => a - b);
+  if (isScales()) {
+    // Las claves son escalas: pasar a sus compases.
+    list = list.flatMap((h) => { const [a, b] = scaleMeasures(h); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
+  }
   if (!list.length) {
     showMessage(measureStats().size ? `Ningún compás por debajo del ${WEAK_REAL} % de Real. ¡Bien!` : 'Aún no hay rondas con estadísticas por compás.');
     return;
@@ -1298,7 +1400,13 @@ if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
 }
 
 // Acceso para las pruebas automáticas (solo con index.html?pruebas).
-if (/[?&]pruebas\b/.test(location.search)) window.__app = { tempo, wait, backing, audio };
+if (/[?&]pruebas\b/.test(location.search)) {
+  window.__app = {
+    tempo, wait, backing, audio,
+    // Cargar una partitura sin pasar por la biblioteca (capturas de pantalla).
+    debugLoad(xml) { score = parseMusicXML(xml); setupKeyboardRange(score.events); view().load(score); applyRegion(); },
+  };
+}
 
 // ---------- Arranque ----------
 $('btn-start').addEventListener('click', async () => {
@@ -1308,7 +1416,102 @@ $('btn-start').addEventListener('click', async () => {
   await initMidi();
 });
 
+// ---------- Modo Escalas ----------
+// Tocar una casilla de escala: con bucle, elige la primera y la última escala
+// del bucle; si no, salta a esa escala.
+let loopScaleStart = null;
+const scaleView = new ScaleView($('scaleview'), (h) => {
+  if (!score || isRunning()) return;
+  if (loop) {
+    if (loopScaleStart === null) {
+      loopScaleStart = h;
+      const [a, b] = scaleMeasures(h);
+      setLoop({ kind: 'free', a, b }, 'Toca la última escala del bucle.');
+    } else {
+      const h1 = Math.min(loopScaleStart, h);
+      const h2 = Math.max(loopScaleStart, h);
+      loopScaleStart = null;
+      setLoop({ kind: 'free', a: scaleMeasures(h1)[0], b: scaleMeasures(h2)[1] },
+        h1 === h2 ? 'Bucle en esta escala.' : `Bucle de ${score.harmonies[h1].symbol} a ${score.harmonies[h2].symbol}.`);
+    }
+    return;
+  }
+  const practice = P();
+  const i = practice.events.findIndex((e) => e.harmonyIndex === h);
+  if (i >= 0) practice.goTo(i);
+  updateControls();
+});
+
+/** Vista que ocupa la izquierda: lead sheet (acordes) o escalas. */
+function view() { return isScales() ? scaleView : leadsheet; }
+
+function applyPracticeModeUI() {
+  $('leadsheet').hidden = isScales();
+  $('scales').hidden = !isScales();
+  $('opt-practice').value = settings.practiceMode;
+  scaleView.setHand(settings.hand);
+}
+
+async function setPracticeMode(mode) {
+  if (mode === settings.practiceMode) return;
+  stopAll();
+  loop = null;
+  loopSelecting = false;
+  loopScaleStart = null;
+  shuffle = false;
+  shownRound = null;
+  view().load(null);
+  settings.practiceMode = mode;
+  saveSettings();
+  applyPracticeModeUI();
+  wait.setOptions(matchOptions());
+  tempo.setOptions(matchOptions());
+  tempoOptions();
+  showMessage('');
+  await refreshLibrary();
+  await selectScore(settings.lastScoreByMode[mode]);
+}
+$('opt-practice').addEventListener('change', (e) => setPracticeMode(e.target.value));
+
+$('opt-hand').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-hand]');
+  if (!b || b.disabled || b.dataset.hand === settings.hand) return;
+  settings.hand = b.dataset.hand;
+  saveSettings();
+  scaleView.setHand(settings.hand);
+  applyRegion();
+  renderHistory(); // el historial va por mano
+});
+
+// ---------- Comentarios de cada partitura (lápiz) ----------
+function notesKey(name) { return `${settings.practiceMode}|${name}`; }
+function currentScoreName() { return settings.lastScore ? settings.lastScore.slice(2) : ''; }
+function updateNotesButton() {
+  const name = score ? currentScoreName() : '';
+  $('btn-notes').disabled = !name;
+  $('btn-notes').classList.toggle('has-notes', !!(name && settings.notes[notesKey(name)]));
+}
+$('btn-notes').addEventListener('click', () => {
+  const name = currentScoreName();
+  if (!score || !name) return;
+  $('notes-for').textContent = name;
+  $('notes-text').value = settings.notes[notesKey(name)] || '';
+  $('notes-dialog').hidden = false;
+});
+$('notes-cancel').addEventListener('click', () => { $('notes-dialog').hidden = true; });
+$('notes-save').addEventListener('click', () => {
+  const name = currentScoreName();
+  const text = $('notes-text').value.trim();
+  if (text) settings.notes[notesKey(name)] = text;
+  else delete settings.notes[notesKey(name)];
+  saveSettings();
+  $('notes-dialog').hidden = true;
+  updateNotesButton();
+  showMessage('Comentarios guardados.');
+});
+
 (async function boot() {
+  applyPracticeModeUI();
   renderRootOption();
   renderKeysOption();
   renderMarginOption();

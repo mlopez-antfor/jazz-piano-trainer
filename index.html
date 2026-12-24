@@ -22,6 +22,9 @@
       <select id="score-select" aria-label="Partitura"></select>
       <span class="caret">▾</span>
     </label>
+    <button id="btn-notes" class="note-btn" title="Comentarios de esta partitura" aria-label="Comentarios">
+      <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+    </button>
     <span id="audio-status" class="audio-status" hidden>
       <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
       <span id="audio-status-name"></span>
@@ -29,13 +32,24 @@
     <span class="spacer"></span>
     <span id="save-status" class="save-status" hidden title="Los cambios se guardan en el navegador y se subirán al Mac cuando responda">⚠ Sin conexión con el Mac: no se guarda allí</span>
     <span id="midi-status" class="midi">MIDI: —</span>
-    <span id="app-version" class="version" title="Versión publicada">v13</span>
+    <span id="app-version" class="version" title="Versión publicada">v14</span>
   </header>
 
   <!-- Herramientas: solo iconos -->
 
   <main class="stage">
     <section id="leadsheet" class="leadsheet" aria-label="Lead sheet"></section>
+    <section id="scales" class="scales" hidden aria-label="Escalas">
+      <div class="sv-bar">
+        <span class="sv-bar-label">Mano</span>
+        <div id="opt-hand" class="segmented hand-sel">
+          <button data-hand="rh">Derecha</button>
+          <button data-hand="lh">Izquierda</button>
+          <button data-hand="both">Juntas</button>
+        </div>
+      </div>
+      <div id="scaleview" class="scaleview"></div>
+    </section>
     <div class="right">
     <nav class="ribbon">
       <button id="btn-import" class="tool" title="Importar partituras" aria-label="Importar partituras">
@@ -145,6 +159,13 @@
   <div id="options" class="overlay modal" hidden>
     <div class="dialog wide" role="dialog" aria-label="Opciones">
       <h2>Opciones</h2>
+      <div class="field mode-field">
+        <div class="section">Modo de práctica</div>
+        <select id="opt-practice" class="mode-select" aria-label="Modo de práctica">
+          <option value="escalas">Escalas</option>
+          <option value="acordes">Acordes 2-5-1</option>
+        </select>
+      </div>
       <div class="opt-columns">
         <div class="opt-col">
           <div class="section">Teclado</div>
@@ -199,6 +220,18 @@
   </div>
 
   <!-- Elegir audio de acompañamiento -->
+  <!-- Comentarios de la partitura (consejos del curso, editables) -->
+  <div id="notes-dialog" class="overlay modal" hidden>
+    <div class="dialog" role="dialog" aria-label="Comentarios">
+      <h2>Comentarios · <span id="notes-for"></span></h2>
+      <textarea id="notes-text" class="notes-text" rows="14" placeholder="Escribe aquí los consejos del curso para esta partitura…"></textarea>
+      <div class="dialog-buttons">
+        <button id="notes-cancel">Cancelar</button>
+        <button id="notes-save" class="big primary">Guardar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="audio-dialog" class="overlay modal" hidden>
     <div class="dialog" role="dialog" aria-label="Audio de acompañamiento">
       <h2>Audio para «<span id="audio-for"></span>»</h2>
