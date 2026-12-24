@@ -1327,7 +1327,7 @@ async function saveBackup() {
   // Siempre el mismo nombre: al guardarla en la misma carpeta de iCloud, iOS
   // ofrece reemplazar la anterior (una web no puede sobrescribirla sola).
   // La fecha va dentro del archivo.
-  const name = 'jazz-piano-trainer-copia.json';
+  const name = 'Backup TrainerPiano.json';
   const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
   let done = false;
