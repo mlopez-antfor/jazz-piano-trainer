@@ -706,10 +706,9 @@ function updateControls() {
   $('btn-loop-free').classList.toggle('selected', !!loop && loop.kind === 'free');
   $('btn-loop-col').classList.toggle('selected', !!loop && loop.kind === 'col');
   $('btn-loop-col').hidden = isScales(); // en escalas no hay columnas
-  for (const b of $('opt-hand').querySelectorAll('button')) {
-    b.classList.toggle('selected', b.dataset.hand === settings.hand);
-    b.disabled = running;
-  }
+  $('btn-hand-rh').classList.toggle('selected', settings.hand !== 'lh');
+  $('btn-hand-lh').classList.toggle('selected', settings.hand !== 'rh');
+  $('btn-hand-rh').disabled = $('btn-hand-lh').disabled = running;
   $('btn-loop-weak').classList.toggle('selected', !!loop && loop.kind === 'weak');
   const a = currentAudio();
   const usable = audioUsable();
@@ -1420,7 +1419,7 @@ $('btn-start').addEventListener('click', async () => {
 // Tocar una casilla de escala: con bucle, elige la primera y la última escala
 // del bucle; si no, salta a esa escala.
 let loopScaleStart = null;
-const scaleView = new ScaleView($('scaleview'), (h) => {
+const scaleView = new ScaleView($('scaleview'), $('sv-keys'), (h) => {
   if (!score || isRunning()) return;
   if (loop) {
     if (loopScaleStart === null) {
@@ -1473,15 +1472,30 @@ async function setPracticeMode(mode) {
 }
 $('opt-practice').addEventListener('change', (e) => setPracticeMode(e.target.value));
 
-$('opt-hand').addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-hand]');
-  if (!b || b.disabled || b.dataset.hand === settings.hand) return;
-  settings.hand = b.dataset.hand;
+// Manos: dos botones que se activan por separado (al menos uno encendido).
+function toggleHand(which) {
+  let rh = settings.hand !== 'lh';
+  let lh = settings.hand !== 'rh';
+  if (which === 'rh') rh = !rh; else lh = !lh;
+  if (!rh && !lh) return; // siempre al menos una mano
+  setHand(rh && lh ? 'both' : rh ? 'rh' : 'lh');
+}
+$('btn-hand-rh').addEventListener('click', () => toggleHand('rh'));
+$('btn-hand-lh').addEventListener('click', () => toggleHand('lh'));
+function setHand(hand) {
+  if (hand === settings.hand) return;
+  const cur = P().current;
+  settings.hand = hand;
   saveSettings();
   scaleView.setHand(settings.hand);
   applyRegion();
+  // Seguir en la misma escala con la otra mano.
+  if (cur) {
+    const i = P().events.findIndex((e) => e.harmonyIndex === cur.harmonyIndex);
+    if (i > 0) P().goTo(i);
+  }
   renderHistory(); // el historial va por mano
-});
+}
 
 // ---------- Comentarios de cada partitura (lápiz) ----------
 function notesKey(name) { return `${settings.practiceMode}|${name}`; }

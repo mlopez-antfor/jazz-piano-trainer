@@ -181,8 +181,11 @@ export function parseMusicXML(text) {
             if (!ev.notes.some((n) => n.midi === midi)) {
               // name: nota escrita (p. ej. «C♭»); finger: digitación si la trae.
               const tech = child(child(el, 'notations') || el, 'technical');
-              const fing = tech ? childText(tech, 'fingering') : null;
-              ev.notes.push({ midi, staff, part: partIndex, name: step + accidental(alter), finger: fing ? Number(fing) || fing : null });
+              // Varias digitaciones (la principal y alternativas): «3/2».
+              const fings = tech ? [...tech.children].filter((c) => c.localName === 'fingering').map((c) => c.textContent.trim()).filter(Boolean) : [];
+              const uniq = [...new Set(fings)];
+              const finger = !uniq.length ? null : uniq.length === 1 ? (Number(uniq[0]) || uniq[0]) : uniq.join('/');
+              ev.notes.push({ midi, staff, part: partIndex, name: step + accidental(alter), finger });
             }
             ev.durQ = Math.max(ev.durQ, duration / divisions);
             break;
