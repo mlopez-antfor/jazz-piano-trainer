@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange } from './midi.js?v=19';
-import { parseMusicXML } from './score.js?v=19';
-import { Keyboard } from './keyboard.js?v=19';
-import { WaitPractice } from './practice.js?v=19';
-import * as store from './storage.js?v=19';
-import * as lib from './library.js?v=19';
-import { LeadSheet } from './leadsheet.js?v=19';
-import { ScaleView } from './scaleview.js?v=19';
-import { detectChord } from './chords.js?v=19';
-import { TempoPractice } from './tempo.js?v=19';
-import * as audio from './audio.js?v=19';
-import { Backing } from './backing.js?v=19';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=20';
+import { parseMusicXML } from './score.js?v=20';
+import { Keyboard } from './keyboard.js?v=20';
+import { WaitPractice } from './practice.js?v=20';
+import * as store from './storage.js?v=20';
+import * as lib from './library.js?v=20';
+import { LeadSheet } from './leadsheet.js?v=20';
+import { ScaleView } from './scaleview.js?v=20';
+import { detectChord } from './chords.js?v=20';
+import { TempoPractice } from './tempo.js?v=20';
+import * as audio from './audio.js?v=20';
+import { Backing } from './backing.js?v=20';
 
 const $ = (id) => document.getElementById(id);
 
@@ -713,7 +713,9 @@ function updateControls() {
   const a = currentAudio();
   const usable = audioUsable();
   $('btn-audio').classList.toggle('selected', usable && settings.audioOn && !!a);
-  $('btn-audio').disabled = !usable || running;
+  // Sin audio asignado a la partitura, el botón no hace nada: desactivado
+  // (el audio se elige en Opciones → Elegir audio).
+  $('btn-audio').disabled = !usable || running || !a;
   $('btn-shuffle').classList.toggle('selected', shuffle);
   // Mientras se toca, solo pausar, reiniciar, tempo y opciones (decisión del
   // usuario): lo demás cambiaría el ejercicio a mitad de ronda.
@@ -722,13 +724,8 @@ function updateControls() {
   }
   if (running) $('btn-delete').disabled = true;
   else $('btn-delete').disabled = !score;
-  $('btn-audio').title = a ? `Audio: ${a.file}` : 'Audio de acompañamiento';
+  $('btn-audio').title = a ? `Audio: ${a.file}` : 'Sin audio: elígelo en Opciones';
   $('opt-audio-name').textContent = a ? a.file : 'ninguno';
-  const as = $('audio-status');
-  as.hidden = !a;
-  as.classList.toggle('on', !!a && settings.audioOn && usable);
-  $('audio-status-name').textContent = a ? a.file.replace(/\.(m4a|aac|mp3|wav)$/i, '') : '';
-  as.title = a ? (settings.audioOn ? 'Audio activado' : 'Audio apagado') : '';
 }
 
 // ---------- Audio de acompañamiento (iReal) ----------
@@ -919,8 +916,6 @@ $('btn-audio').addEventListener('click', () => {
     settings.audioOn = true;
     saveSettings();
     updateBackingSource();
-  } else {
-    openAudioPicker();
   }
 });
 
@@ -1010,19 +1005,50 @@ const leadsheet = new LeadSheet($('leadsheet'), (measureIndex) => {
 onNoteOn((note) => press(note));
 onNoteOff((note) => release(note));
 
+// Estado del MIDI. La lista de dispositivos no basta para saber si llegan
+// notas (por Bluetooth la conexión puede quedarse colgada con el piano en la
+// lista): un punto parpadea con cada mensaje y, si el piano manda su señal
+// periódica de «sigo aquí» (0xFE) y deja de llegar, el aviso pasa a naranja.
+// Tocar el estado reconecta.
+let midiName = '';
+let midiLastMsg = 0;
+let midiSensing = false;   // el piano manda 0xFE: se puede vigilar la conexión
+let midiBlinkTimer = 0;
+function setMidiStatus(text, cls) {
+  $('midi-text').textContent = text;
+  $('midi-status').className = 'midi ' + (cls || '');
+}
 onStateChange((st) => {
-  const chip = $('midi-status');
   if (!st.supported) {
-    chip.textContent = 'MIDI: no disponible';
-    chip.className = 'midi off';
+    midiName = '';
+    setMidiStatus('MIDI: no disponible', 'off');
     if (st.error) showMessage(st.error, true);
   } else if (!st.inputs.length) {
-    chip.textContent = 'MIDI: sin dispositivos';
-    chip.className = 'midi off';
+    midiName = '';
+    setMidiStatus('MIDI: sin dispositivos', 'off');
   } else {
-    chip.textContent = 'MIDI: ' + st.inputs.join(', ');
-    chip.className = 'midi on';
+    midiName = st.inputs.join(', ');
+    setMidiStatus('MIDI: ' + midiName, 'on');
   }
+});
+onActivity((status) => {
+  midiLastMsg = performance.now();
+  if (status === 0xfe) midiSensing = true;
+  if (midiName && $('midi-status').classList.contains('warn')) setMidiStatus('MIDI: ' + midiName, 'on');
+  const dot = $('midi-dot');
+  dot.classList.add('blink');
+  clearTimeout(midiBlinkTimer);
+  midiBlinkTimer = setTimeout(() => dot.classList.remove('blink'), 120);
+});
+setInterval(() => {
+  if (midiName && midiSensing && performance.now() - midiLastMsg > 1500) {
+    setMidiStatus('MIDI: sin señal · toca para reconectar', 'warn');
+  }
+}, 1000);
+$('midi-status').addEventListener('click', async () => {
+  setMidiStatus('MIDI: reconectando…', '');
+  midiSensing = false;
+  await reconnect();
 });
 
 // ---------- Controles ----------

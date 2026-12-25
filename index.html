@@ -5,9 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Jazz Piano Trainer</title>
-  <link rel="stylesheet" href="css/app.css?v=19">
+  <link rel="stylesheet" href="css/app.css?v=20">
 </head>
 <body>
+  <!-- Iconos (líneas, todos del mismo estilo, como en VideoPiano). Se usan con <svg class="ico"><use href="#i-…"/></svg> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-lapiz" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <symbol id="i-nota" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-mano" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5a1.5 1.5 0 0 1 3 0v7.5M17 12.5V8a1.5 1.5 0 0 1 3 0v6.5a7 7 0 0 1-7 7h-1.2a6 6 0 0 1-4.6-2.2L4 15.6a1.6 1.6 0 0 1 2.3-2.2L8 15"/></symbol>
+    <symbol id="i-carpeta" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-papelera" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-metronomo" viewBox="0 0 24 24"><path d="M9 3h6l4 18H5z"/><path d="M7 16h10M12 16l5-9"/></symbol>
+    <symbol id="i-abajo" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-arriba" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+    <symbol id="i-bucle" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></symbol>
+    <symbol id="i-aleatorio" viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></symbol>
+    <symbol id="i-libre" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
+    <symbol id="i-columna" viewBox="0 0 24 24"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16"/></symbol>
+    <symbol id="i-reiniciar" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/></symbol>
+    <symbol id="i-estadisticas" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-4M12 16V7M17 16v-7"/></symbol>
+    <symbol id="i-opciones" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+    <symbol id="i-guardar" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 14v6h16v-6"/></symbol>
+    <symbol id="i-restaurar" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 14v6h16v-6"/></symbol>
+  </svg>
+
   <div id="start" class="overlay">
     <div class="start-box">
       <h1>Jazz Piano Trainer</h1>
@@ -22,17 +46,16 @@
       <select id="score-select" aria-label="Partitura"></select>
       <span class="caret">▾</span>
     </label>
-    <button id="btn-notes" class="note-btn" title="Comentarios de esta partitura" aria-label="Comentarios">
-      <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+    <button id="btn-import" class="bar-btn" title="Cargar partituras (desde iCloud Drive)" aria-label="Cargar partituras"><svg class="ico"><use href="#i-carpeta"/></svg></button>
+    <button id="btn-delete" class="bar-btn" title="Borrar esta partitura del iPad" aria-label="Borrar partitura" disabled><svg class="ico"><use href="#i-papelera"/></svg></button>
+    <input id="file-input" type="file" multiple hidden>
+    <button id="btn-notes" class="bar-btn note-btn" title="Comentarios de esta partitura" aria-label="Comentarios">
+      <svg class="ico"><use href="#i-lapiz"/></svg>
     </button>
-    <span id="audio-status" class="audio-status" hidden>
-      <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-      <span id="audio-status-name"></span>
-    </span>
     <span class="spacer"></span>
     <span id="save-status" class="save-status" hidden title="Los cambios se guardan en el navegador y se subirán al Mac cuando responda">⚠ Sin conexión con el Mac: no se guarda allí</span>
-    <span id="midi-status" class="midi">MIDI: —</span>
-    <span id="app-version" class="version" title="Versión publicada">v19</span>
+    <button id="midi-status" class="midi" title="Estado del MIDI. Tócalo para reconectar."><span id="midi-dot" class="midi-dot"></span><span id="midi-text">MIDI: —</span></button>
+    <span id="app-version" class="version" title="Versión publicada">v20</span>
   </header>
 
   <!-- Herramientas: solo iconos -->
@@ -42,10 +65,10 @@
     <section id="scales" class="scales" hidden aria-label="Escalas">
       <div class="sv-bar">
         <button id="btn-hand-lh" class="tool hand-btn" title="Mano izquierda" aria-label="Mano izquierda">
-          <span class="hand-ico mirror"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5a1.5 1.5 0 0 1 3 0v7.5M17 12.5V8a1.5 1.5 0 0 1 3 0v6.5a7 7 0 0 1-7 7h-1.2a6 6 0 0 1-4.6-2.2L4 15.6a1.6 1.6 0 0 1 2.3-2.2L8 15"/></svg></span><span class="hand-letter">I</span>
+          <span class="hand-ico mirror"><svg class="ico"><use href="#i-mano"/></svg></span><span class="hand-letter">I</span>
         </button>
         <button id="btn-hand-rh" class="tool hand-btn" title="Mano derecha" aria-label="Mano derecha">
-          <span class="hand-ico"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5a1.5 1.5 0 0 1 3 0v7.5M17 12.5V8a1.5 1.5 0 0 1 3 0v6.5a7 7 0 0 1-7 7h-1.2a6 6 0 0 1-4.6-2.2L4 15.6a1.6 1.6 0 0 1 2.3-2.2L8 15"/></svg></span><span class="hand-letter">D</span>
+          <span class="hand-ico"><svg class="ico"><use href="#i-mano"/></svg></span><span class="hand-letter">D</span>
         </button>
         <span class="sep"></span>
         <div id="sv-keys" class="sv-keys"></div>
@@ -54,46 +77,38 @@
     </section>
     <div class="right">
     <nav class="ribbon">
-      <button id="btn-import" class="tool" title="Importar partituras" aria-label="Importar partituras">
-        <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 16v4h16v-4"/></svg>
-      </button>
-      <button id="btn-delete" class="tool" title="Borrar partitura" aria-label="Borrar partitura" disabled>
-        <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
-      </button>
-      <input id="file-input" type="file" multiple hidden>
-      <span class="sep"></span>
       <button id="btn-mode-wait" class="tool" title="Modo Wait: espera a que toques el acorde" aria-label="Modo Wait">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <svg class="ico"><use href="#i-reloj"/></svg>
       </button>
       <div class="group" aria-label="A tempo">
       <button id="btn-mode-tempo" class="tool" title="Modo A tempo: avanza con el metrónomo" aria-label="Modo A tempo">
-        <svg viewBox="0 0 24 24"><path d="M9 3h6l4 18H5z"/><path d="M7 16h10M12 16l5-9"/></svg>
+        <svg class="ico"><use href="#i-metronomo"/></svg>
       </button>
       <button id="btn-slower" class="tool" title="Bajar tempo" aria-label="Bajar tempo">
-        <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        <svg class="ico"><use href="#i-abajo"/></svg>
       </button>
       <div class="bpm"><span id="bpm">60</span><small>bpm</small></div>
       <button id="btn-faster" class="tool" title="Subir tempo" aria-label="Subir tempo">
-        <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>
+        <svg class="ico"><use href="#i-arriba"/></svg>
       </button>
       <button id="btn-audio" class="tool" title="Audio de acompañamiento" aria-label="Audio de acompañamiento">
-        <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <svg class="ico"><use href="#i-nota"/></svg>
       </button>
       </div>
       <span class="sep"></span>
       <button id="btn-loop" class="tool" title="Bucle" aria-label="Bucle">
-        <svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg>
+        <svg class="ico"><use href="#i-bucle"/></svg>
       </button>
       <button id="btn-shuffle" class="tool" title="Tonalidades en orden aleatorio" aria-label="Aleatorio">
-        <svg viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+        <svg class="ico"><use href="#i-aleatorio"/></svg>
       </button>
     </nav>
       <div id="loop-modes" class="loop-modes" hidden>
         <button id="btn-loop-free" class="tool" title="Bucle libre: compases seguidos" aria-label="Bucle libre">
-          <svg viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><span>Libre</span>
+          <svg class="ico"><use href="#i-libre"/></svg><span>Libre</span>
         </button>
         <button id="btn-loop-col" class="tool" title="Bucle en columna: el mismo compás de cada línea" aria-label="Bucle en columna">
-          <svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg><span>Columna</span>
+          <svg class="ico"><use href="#i-columna"/></svg><span>Columna</span>
         </button>
         <button id="btn-loop-weak" class="tool" title="Solo los compases con Real medio por debajo del 85 %" aria-label="Compases por debajo del 85 %">
           <span>&lt; 85%</span>
@@ -105,17 +120,17 @@
       <div id="state" class="state"></div>
       <div class="transport">
         <button id="btn-play" class="tool" title="Empezar" aria-label="Empezar">
-          <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>
+          <svg class="ico"><use href="#i-play"/></svg>
         </button>
         <button id="btn-pause" class="tool" title="Pausar" aria-label="Pausar">
-          <svg viewBox="0 0 24 24"><path d="M8 4v16M16 4v16"/></svg>
+          <svg class="ico"><use href="#i-pausa"/></svg>
         </button>
         <button id="btn-restart" class="tool" title="Reiniciar" aria-label="Reiniciar">
-          <svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/></svg>
+          <svg class="ico"><use href="#i-reiniciar"/></svg>
         </button>
         <span class="sep"></span>
         <button id="btn-stats" class="tool" title="Estadísticas" aria-label="Estadísticas">
-          <svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-4M12 16V7M17 16v-7"/></svg>
+          <svg class="ico"><use href="#i-estadisticas"/></svg>
         </button>
       </div>
       <div class="scores">
@@ -137,13 +152,13 @@
       <div class="backup">
         <div class="backup-buttons">
         <button id="btn-options" class="tool opt-btn" title="Opciones" aria-label="Opciones">
-          <svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+          <svg class="ico"><use href="#i-opciones"/></svg>
         </button>
           <button id="btn-backup" title="Guarda tus ajustes y el historial de rondas en un archivo (por ejemplo, en iCloud Drive)">
-            <svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 14v6h16v-6"/></svg><span>Guardar<br>copia</span>
+            <svg class="ico"><use href="#i-guardar"/></svg><span>Guardar<br>copia</span>
           </button>
           <button id="btn-restore" title="Recupera ajustes e historial desde una copia">
-            <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 14v6h16v-6"/></svg><span>Restaurar<br>copia</span>
+            <svg class="ico"><use href="#i-restaurar"/></svg><span>Restaurar<br>copia</span>
           </button>
         </div>
         <div id="backup-age" class="backup-age"></div>
@@ -224,7 +239,7 @@
   <!-- Elegir audio de acompañamiento -->
   <!-- Comentarios de la partitura (consejos del curso, editables) -->
   <div id="notes-dialog" class="overlay modal" hidden>
-    <div class="dialog" role="dialog" aria-label="Comentarios">
+    <div class="dialog notes" role="dialog" aria-label="Comentarios">
       <h2>Comentarios · <span id="notes-for"></span></h2>
       <textarea id="notes-text" class="notes-text" rows="14" placeholder="Escribe aquí los consejos del curso para esta partitura…"></textarea>
       <div class="dialog-buttons">
@@ -243,9 +258,9 @@
       <div class="field">
         <div>Tempo al que lo exportaste en iReal</div>
         <div class="stepper">
-          <button id="audio-slower" class="tool" aria-label="Bajar"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button id="audio-slower" class="tool" aria-label="Bajar"><svg class="ico"><use href="#i-abajo"/></svg></button>
           <div class="bpm"><span id="audio-tempo">60</span><small>bpm</small></div>
-          <button id="audio-faster" class="tool" aria-label="Subir"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button id="audio-faster" class="tool" aria-label="Subir"><svg class="ico"><use href="#i-arriba"/></svg></button>
         </div>
         <div class="hint">Expórtalo de iReal en AAC con «Veces = 1» a iCloud Drive e impórtalo aquí. Solo suena en el modo A tempo; el botón ♫ del ribbon lo enciende y apaga.</div>
       </div>
@@ -256,6 +271,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=19"></script>
+  <script type="module" src="js/main.js?v=20"></script>
 </body>
 </html>

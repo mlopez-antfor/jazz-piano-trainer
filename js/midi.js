@@ -12,6 +12,7 @@
 const noteOnCbs = new Set();
 const noteOffCbs = new Set();
 const stateCbs = new Set();
+const activityCbs = new Set(); // cada mensaje que llega (también «sigo aquí», 0xFE)
 
 let access = null;
 let state = { supported: false, inputs: [], outputs: [], error: null };
@@ -64,6 +65,7 @@ function handleMessage(e) {
   const data = e.data;
   if (!data || data.length < 1) return;
   const time = e.timeStamp || performance.now();
+  for (const cb of activityCbs) cb(data[0], time);
   parseMidi(
     data,
     (note, vel) => { for (const cb of noteOnCbs) cb(note, vel, time); },
@@ -108,6 +110,28 @@ export async function initMidi() {
   }
 }
 
+/**
+ * Volver a conectar desde cero (p. ej. si la conexión Bluetooth se quedó
+ * colgada y no llegan notas aunque el piano siga en la lista).
+ */
+export async function reconnect() {
+  if (access) {
+    access.onstatechange = null;
+    const closing = [];
+    access.inputs.forEach((input) => {
+      input.onmidimessage = null;
+      try { if (input.close) closing.push(input.close()); } catch { /* sin cerrar */ }
+    });
+    try { await Promise.all(closing); } catch { /* da igual */ }
+    access = null;
+  }
+  state = { ...state, inputs: [], outputs: [] };
+  emitState();
+  return initMidi();
+}
+
+/** cb(statusByte, time) con cada mensaje MIDI recibido. */
+export function onActivity(cb) { activityCbs.add(cb); return () => activityCbs.delete(cb); }
 export function onNoteOn(cb) { noteOnCbs.add(cb); return () => noteOnCbs.delete(cb); }
 export function onNoteOff(cb) { noteOffCbs.add(cb); return () => noteOffCbs.delete(cb); }
 export function onStateChange(cb) { stateCbs.add(cb); return () => stateCbs.delete(cb); }
