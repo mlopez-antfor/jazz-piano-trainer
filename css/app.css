@@ -381,11 +381,13 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 #btn-hand-rh { right: 6px; }
 #btn-images { left: 50%; transform: translateX(-50%); }
 /* Imágenes de digitación (en lugar del pentagrama) */
-.sv-images { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; }
+.sv-images { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; align-content: center; gap: 12px; }
+.sv-images.two { grid-template-columns: 1fr 1fr; gap: 10px 8px; }
 .sv-images[hidden], .sv-staff[hidden] { display: none; }
-.sv-img { display: block; width: 100%; height: auto; max-height: 100%; min-height: 0; object-fit: contain; border-radius: 8px; }
-.sv-images.two .sv-img { max-height: calc(50% - 6px); }
-.sv-noimg { color: var(--muted); font-size: 18px; text-align: center; padding: 24px; }
+.sv-img { display: block; width: 100%; height: auto; border-radius: 8px; outline: 3px solid transparent; outline-offset: 2px; }
+.sv-img.current { outline-color: var(--accent); }
+.sv-noimg { color: var(--muted); font-size: 16px; text-align: center; padding: 18px; border: 1px dashed #3a414d; border-radius: 8px; }
+.sv-noimg.current { border-color: var(--accent); }
 .hand-btn[hidden] { display: none; }
 #played-panel { position: relative; }
 #played-panel.with-hands { min-height: 118px; padding-bottom: 54px; }

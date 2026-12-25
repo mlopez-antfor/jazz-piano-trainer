@@ -141,34 +141,44 @@ export class ScaleView {
     if (this.imageMode) this._drawImages();
   }
 
-  /** La imagen (o las dos, con las dos manos) de la escala actual y el sentido en que se va. */
+  /**
+   * Las imágenes de la escala actual: subida y bajada de cada mano activa.
+   * Una mano: subida arriba y bajada abajo. Las dos: derecha arriba (subida |
+   * bajada) e izquierda abajo. Se marca la del sentido en que se va.
+   */
   _drawImages() {
     if (!this.score || this.shown < 0 || !this.score.harmonies[this.shown]) return;
     const sym = this.score.harmonies[this.shown].symbol;
     const hands = [];
     if (this.hand !== 'lh') hands.push('RH');
     if (this.hand !== 'rh') hands.push('LH');
-    const key = `${sym}|${hands.join()}|${this.dir}`;
-    if (key === this.imgKey) return; // ya se ve: no recargar
-    this.imgKey = key;
-    this.imgBox.textContent = '';
-    this.imgBox.classList.toggle('two', hands.length === 2);
-    for (const hand of hands) {
-      const missing = () => {
-        const d = document.createElement('div');
-        d.className = 'sv-noimg';
-        d.textContent = `Sin imagen: ${ScaleView.scaleTitle(sym, this.quality)} · mano ${hand === 'RH' ? 'derecha' : 'izquierda'} · ${this.dir === 'ASC' ? 'subida' : 'bajada'}`;
-        return d;
-      };
-      const url = this.imageFor ? this.imageFor(sym, hand, this.dir) : null;
-      if (!url) { this.imgBox.appendChild(missing()); continue; }
-      const img = document.createElement('img');
-      img.className = 'sv-img';
-      img.alt = `${ScaleView.scaleTitle(sym, this.quality)} · ${hand} · ${this.dir}`;
-      img.onerror = () => { if (img.isConnected) img.replaceWith(missing()); };
-      img.src = url;
-      this.imgBox.appendChild(img);
+    const key = `${sym}|${hands.join()}`;
+    if (key !== this.imgKey) { // otra escala o mano: se cargan; si no, solo cambia la marca
+      this.imgKey = key;
+      this.imgBox.textContent = '';
+      this.imgBox.classList.toggle('two', hands.length === 2);
+      for (const hand of hands) {
+        for (const dir of ['ASC', 'DESC']) {
+          const missing = () => {
+            const d = document.createElement('div');
+            d.className = 'sv-noimg';
+            d.dataset.dir = dir;
+            d.textContent = `Sin imagen: ${ScaleView.scaleTitle(sym, this.quality)} · mano ${hand === 'RH' ? 'derecha' : 'izquierda'} · ${dir === 'ASC' ? 'subida' : 'bajada'}`;
+            return d;
+          };
+          const url = this.imageFor ? this.imageFor(sym, hand, dir) : null;
+          if (!url) { this.imgBox.appendChild(missing()); continue; }
+          const img = document.createElement('img');
+          img.className = 'sv-img';
+          img.dataset.dir = dir;
+          img.alt = `${ScaleView.scaleTitle(sym, this.quality)} · ${hand} · ${dir}`;
+          img.onerror = () => { if (img.isConnected) { const m = missing(); m.classList.toggle('current', img.classList.contains('current')); img.replaceWith(m); } };
+          img.src = url;
+          this.imgBox.appendChild(img);
+        }
+      }
     }
+    for (const c of this.imgBox.children) c.classList.toggle('current', c.dataset.dir === this.dir);
   }
 
   // ---------- Dibujo del pentagrama ----------
