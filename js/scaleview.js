@@ -59,6 +59,9 @@ export class ScaleView {
     // 'RH'|'LH', 'ASC'|'DESC') da la dirección de la imagen o null.
     this.imageMode = false;
     this.imageFor = null;
+    // fingerMark(símbolo, 'RH'|'LH'): true si la digitación difiere de la imagen
+    // (se pone un * al principio de esa fila de dedos).
+    this.fingerMark = null;
     this.dir = 'ASC';
     this.imgKey = '';
     this.stats = null;
@@ -277,6 +280,13 @@ export class ScaleView {
           ? Math.min(mine[0].top - 8, mine[0].highY - 10)
           : Math.max(mine[mine.length - 1].bottomY + 18, ...mine.map((st) => st.lowY + 16));
         for (const st of mine) st.laneY = laneY;
+        const sym = this.score && this.score.harmonies[evs[0].harmonyIndex] ? this.score.harmonies[evs[0].harmonyIndex].symbol : '';
+        if (this.fingerMark && this.fingerMark(sym, hand === 'r' ? 'RH' : 'LH')) {
+          const t = el('text', { class: 'sv-finger sv-fmark ' + (hand === 'r' ? 'rh' : 'lh'), x: x0 - 4, y: laneY });
+          t.textContent = '*';
+          const tt = el('title', {}); tt.textContent = 'La digitación de la imagen es distinta'; t.appendChild(tt);
+          svg.appendChild(t);
+        }
       }
       const rowBottom = y;
       cols.forEach((c) => {

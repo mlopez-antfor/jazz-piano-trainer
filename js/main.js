@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=34';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=34';
-import { Keyboard } from './keyboard.js?v=34';
-import { WaitPractice } from './practice.js?v=34';
-import * as store from './storage.js?v=34';
-import * as lib from './library.js?v=34';
-import { LeadSheet } from './leadsheet.js?v=34';
-import { ScaleView } from './scaleview.js?v=34';
-import { detectChord } from './chords.js?v=34';
-import { TempoPractice } from './tempo.js?v=34';
-import * as audio from './audio.js?v=34';
-import { Backing } from './backing.js?v=34';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=35';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=35';
+import { Keyboard } from './keyboard.js?v=35';
+import { WaitPractice } from './practice.js?v=35';
+import * as store from './storage.js?v=35';
+import * as lib from './library.js?v=35';
+import { LeadSheet } from './leadsheet.js?v=35';
+import { ScaleView } from './scaleview.js?v=35';
+import { detectChord } from './chords.js?v=35';
+import { TempoPractice } from './tempo.js?v=35';
+import * as audio from './audio.js?v=35';
+import { Backing } from './backing.js?v=35';
 
 const $ = (id) => document.getElementById(id);
 
@@ -429,7 +429,7 @@ function keyRoundFinished(h, run, b) {
     date: new Date().toISOString(),
     score: settings.lastScore,
     kind: 'key', ex: settings.exercise, key: sym,
-    pmode: settings.practiceMode, hand: settings.hand,
+    pmode: settings.practiceMode, hand: curHand(),
     mode: settings.mode, tempo: settings.mode === 'tempo' ? settings.tempo : null,
     loop: null, exact, first: b.first, res: codes.join(''),
   });
@@ -445,7 +445,7 @@ function currentKeyIndex() {
 // Filtro común de las rondas de tonalidad (ejercicio, mano, modo y tempo).
 function keyRowMatch(r, ex) {
   return r.kind === 'key' && r.ex === ex && sameScore(scoreKey(r.score), scoreKey(settings.lastScore)) &&
-    r.hand === settings.hand && r.mode === settings.mode && (settings.mode !== 'tempo' || r.tempo === settings.tempo);
+    r.hand === curHand() && r.mode === settings.mode && (settings.mode !== 'tempo' || r.tempo === settings.tempo);
 }
 /** Media de Exacto de las 4 últimas rondas de cada tonalidad: índice de escala -> % */
 function keyAverages(ex, all = store.load('history', [])) {
@@ -481,7 +481,7 @@ function roundFinished(e) {
     // Por cifrado (o por nota en escalas): [a la primera, notas bien, notas mal] o null.
     st: resSlots().map((i) => roundStats[i] || null),
     pmode: settings.practiceMode,
-    hand: isScales() ? settings.hand : null,
+    hand: isScales() ? curHand() : null,
   });
   store.save('history', history.slice(-500));
   renderHistory();
@@ -517,7 +517,7 @@ function historyRows() {
   }
   return store.load('history', [])
     .filter((r) => sameScore(scoreKey(r.score), scoreKey(settings.lastScore)) && r.mode === settings.mode && !r.loop &&
-      (r.pmode || 'acordes') === settings.practiceMode && (!isScales() || r.hand === settings.hand) &&
+      (r.pmode || 'acordes') === settings.practiceMode && (!isScales() || r.hand === curHand()) &&
       // En A tempo solo se compara lo hecho al mismo tempo (decisión del usuario).
       (settings.mode !== 'tempo' || r.tempo === settings.tempo))
     .slice(-HISTORY_SHOWN - 1);
@@ -655,6 +655,7 @@ function applyExercise() {
   if (noLoopShuffle()) shuffle = false;
   scaleFocus = score.harmonies[h] ? h : 0;
   scaleView.quality = EX_QUALITY[settings.exercise] || '';
+  scaleView.setHand(curHand());
   setupKeyboardRange(score.events);
   view().load(score);
   applyRegion();
@@ -792,8 +793,8 @@ $('pct-exact').addEventListener('click', () => {
 // 2 = izquierda; juntas = las dos). Acordes: todos los eventos.
 function practiceEvents() {
   if (!score) return [];
-  if (!isScales() || settings.hand === 'both') return score.events;
-  const want = settings.hand === 'rh' ? (n) => n.staff === 1 : (n) => n.staff >= 2;
+  if (!isScales() || curHand() === 'both') return score.events;
+  const want = curHand() === 'rh' ? (n) => n.staff === 1 : (n) => n.staff >= 2;
   const out = [];
   for (const ev of score.events) {
     const notes = ev.notes.filter(want);
@@ -944,9 +945,9 @@ function updateControls() {
   $('btn-loop-free').classList.toggle('selected', !!loop && loop.kind === 'free');
   $('btn-loop-col').classList.toggle('selected', !!loop && loop.kind === 'col');
   $('btn-loop-col').hidden = isScales(); // en escalas no hay columnas
-  $('btn-hand-rh').classList.toggle('selected', settings.hand !== 'lh');
-  $('btn-hand-lh').classList.toggle('selected', settings.hand !== 'rh');
-  $('btn-hand-rh').disabled = $('btn-hand-lh').disabled = running;
+  $('btn-hand-rh').classList.toggle('selected', curHand() !== 'lh');
+  $('btn-hand-lh').classList.toggle('selected', curHand() !== 'rh');
+  $('btn-hand-rh').disabled = $('btn-hand-lh').disabled = running || rhOnly();
   $('btn-hand-rh').hidden = $('btn-hand-lh').hidden = !isScales();
   $('played-panel').classList.toggle('with-hands', isScales());
   // Pentagrama / imágenes: solo en el ejercicio 1 (las imágenes son de las escalas mayores).
@@ -1701,6 +1702,8 @@ if (/[?&]pruebas\b/.test(location.search)) {
   window.__app = {
     tempo, wait, backing, audio,
     // Cargar una partitura sin pasar por la biblioteca (capturas de pantalla).
+    // Pruebas: probar el código de dos manos aunque los ejercicios actuales sean de una.
+    setRhOnly(list) { RH_ONLY_EX = list; scaleView.setHand(curHand()); applyRegion(); renderHistory(); updateControls(); },
     debugLoad(xml) { fullScore = parseMusicXML(xml); score = exerciseOf(fullScore); scaleFocus = 0; scaleView.quality = EX_QUALITY[settings.exercise] || ''; setupKeyboardRange(score.events); view().load(score); applyRegion(); renderHistory(); updateControls(); },
   };
 }
@@ -1723,6 +1726,9 @@ const scaleView = new ScaleView($('scaleview'), $('sv-keys'), (h) => jumpToScale
 // C mayor no tiene (no las necesita, decisión del usuario): se ve el pentagrama.
 scaleView.imageFor = (sym, hand, dir) =>
   settings.exercise === 1 && sym !== 'C' ? `recursos/escalas/mayor/${sym.replace('♭', 'b').replace('♯', 's')}-${hand}-${dir}.jpg` : null;
+// Dónde la digitación del PDF del profesor difiere de las imágenes (ejercicio 1).
+const IMAGE_DIFF = { 'F': ['LH'], 'B♭': ['RH'], 'E♭': ['RH'] };
+scaleView.fingerMark = (sym, hand) => settings.exercise === 1 && (IMAGE_DIFF[sym] || []).includes(hand);
 function jumpToScale(h) {
   if (!score || isRunning()) return;
   if (loop) {
@@ -1752,7 +1758,7 @@ function view() { return isScales() ? scaleView : leadsheet; }
 function applyPracticeModeUI() {
   $('leadsheet').hidden = isScales();
   $('scales').hidden = !isScales();
-  scaleView.setHand(settings.hand);
+  scaleView.setHand(curHand());
 }
 
 /** Cambia la pantalla al tipo de la partitura que se abre (acordes / escalas). */
@@ -1773,8 +1779,15 @@ function usePracticeMode(mode) {
   tempoOptions();
 }
 
+// Ejercicios de Essentials que son solo de mano derecha (decisión del usuario):
+// el botón de la izquierda sale desactivado y solo cuentan las rondas de la derecha.
+// La mano elegida (settings.hand) se guarda para los ejercicios que usen las dos.
+let RH_ONLY_EX = [1, 2];
+function rhOnly() { return isScales() && RH_ONLY_EX.includes(settings.exercise); }
+function curHand() { return rhOnly() ? 'rh' : settings.hand; }
 // Manos: dos botones que se activan por separado (al menos uno encendido).
 function toggleHand(which) {
+  if (rhOnly()) return;
   let rh = settings.hand !== 'lh';
   let lh = settings.hand !== 'rh';
   if (which === 'rh') rh = !rh; else lh = !lh;
@@ -1793,7 +1806,7 @@ function setHand(hand) {
   const cur = P().current;
   settings.hand = hand;
   saveSettings();
-  scaleView.setHand(settings.hand);
+  scaleView.setHand(curHand());
   applyRegion();
   // Seguir en la misma escala con la otra mano.
   if (cur) {

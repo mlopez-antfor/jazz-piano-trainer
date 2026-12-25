@@ -505,3 +505,4 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .ex-menu[hidden] { display: none; }
 /* Con el círculo a la vista, el hueco es para él */
 .circle-box:not([hidden]) + .spacer { display: none; }
+.sv-fmark { font-size: 22px; }
