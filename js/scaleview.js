@@ -307,19 +307,19 @@ export class ScaleView {
 
   /**
    * Estadísticas por escala: color en su botón (amarillo ≥ 85 %, verde ≥ 95 %
-   * de Real) y «Exacto / Real» de la escala actual junto al título.
-   * @param {Map<number,{exact:number, real:number}>|null} stats
+   * de Exacto); el Exacto, en el texto emergente del botón.
+   * @param {Map<number,{exact:number}>|null} stats
    */
   setStats(stats) {
     this.stats = stats;
     this.keys.forEach((k, h) => {
       if (!k) return;
       const s = stats && stats.get(h);
-      const r = s ? Math.round(s.real) : -1;
+      const r = s ? Math.round(s.exact) : -1;
       k.classList.toggle('stat-good', r >= 85 && r < 95);
       k.classList.toggle('stat-great', r >= 95);
       k.classList.toggle('stat-low', r >= 0 && r < 85);
-      k.title = ScaleView.scaleTitle(k.textContent) + (s ? ` · Exacto ${Math.round(s.exact)}% · Real ${r}%` : '');
+      k.title = ScaleView.scaleTitle(k.textContent) + (s ? ` · Exacto ${r}%` : '');
     });
   }
 

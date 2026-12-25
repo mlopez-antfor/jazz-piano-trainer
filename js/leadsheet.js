@@ -108,9 +108,9 @@ export class LeadSheet {
   }
 
   /**
-   * Estadísticas en la esquina de cada compás: «exacto% / real%».
-   * Blanco; amarillo con Real ≥ 85 %; verde con Real ≥ 95 %. null las quita.
-   * @param {Map<number,{exact:number, real:number}>|null} stats
+   * Estadísticas en la esquina de cada compás: su Exacto medio («ee%»).
+   * Blanco; amarillo con ≥ 85 %; verde con ≥ 95 %. null las quita.
+   * @param {Map<number,{exact:number}>|null} stats
    */
   setStats(stats) {
     this.container.classList.toggle('stats-on', !!stats);
@@ -123,8 +123,8 @@ export class LeadSheet {
         el.className = 'ls-stat';
         cell.appendChild(el);
       }
-      const r = Math.round(s.real);
-      el.textContent = `${Math.round(s.exact)}% / ${r}%`;
+      const r = Math.round(s.exact);
+      el.textContent = `${r}%`;
       el.classList.toggle('good', r >= 85 && r < 95);
       el.classList.toggle('great', r >= 95);
     });

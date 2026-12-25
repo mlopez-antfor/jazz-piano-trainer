@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Jazz Piano Trainer</title>
-  <link rel="stylesheet" href="css/app.css?v=21">
+  <link rel="stylesheet" href="css/app.css?v=22">
 </head>
 <body>
   <!-- Iconos (líneas, todos del mismo estilo, como en VideoPiano). Se usan con <svg class="ico"><use href="#i-…"/></svg> -->
@@ -55,7 +55,7 @@
     <span class="spacer"></span>
     <span id="save-status" class="save-status" hidden title="Los cambios se guardan en el navegador y se subirán al Mac cuando responda">⚠ Sin conexión con el Mac: no se guarda allí</span>
     <button id="midi-status" class="midi" title="Estado del MIDI. Tócalo para reconectar."><span id="midi-dot" class="midi-dot"></span><span id="midi-text">MIDI: —</span></button>
-    <span id="app-version" class="version" title="Versión publicada">v21</span>
+    <span id="app-version" class="version" title="Versión publicada">v22</span>
   </header>
 
   <!-- Herramientas: solo iconos -->
@@ -113,7 +113,7 @@
         <button id="btn-loop-col" class="tool" title="Bucle en columna: el mismo compás de cada línea" aria-label="Bucle en columna">
           <svg class="ico"><use href="#i-columna"/></svg><span>Columna</span>
         </button>
-        <button id="btn-loop-weak" class="tool" title="Solo los compases con Real medio por debajo del 85 %" aria-label="Compases por debajo del 85 %">
+        <button id="btn-loop-weak" class="tool" title="Solo los compases con Exacto medio por debajo del 85 %" aria-label="Compases por debajo del 85 %">
           <span>&lt; 85%</span>
         </button>
       </div>
@@ -262,6 +262,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=21"></script>
+  <script type="module" src="js/main.js?v=22"></script>
 </body>
 </html>

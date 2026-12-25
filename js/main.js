@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=21';
-import { parseMusicXML } from './score.js?v=21';
-import { Keyboard } from './keyboard.js?v=21';
-import { WaitPractice } from './practice.js?v=21';
-import * as store from './storage.js?v=21';
-import * as lib from './library.js?v=21';
-import { LeadSheet } from './leadsheet.js?v=21';
-import { ScaleView } from './scaleview.js?v=21';
-import { detectChord } from './chords.js?v=21';
-import { TempoPractice } from './tempo.js?v=21';
-import * as audio from './audio.js?v=21';
-import { Backing } from './backing.js?v=21';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=22';
+import { parseMusicXML } from './score.js?v=22';
+import { Keyboard } from './keyboard.js?v=22';
+import { WaitPractice } from './practice.js?v=22';
+import * as store from './storage.js?v=22';
+import * as lib from './library.js?v=22';
+import { LeadSheet } from './leadsheet.js?v=22';
+import { ScaleView } from './scaleview.js?v=22';
+import { detectChord } from './chords.js?v=22';
+import { TempoPractice } from './tempo.js?v=22';
+import * as audio from './audio.js?v=22';
+import { Backing } from './backing.js?v=22';
 
 const $ = (id) => document.getElementById(id);
 
@@ -374,7 +374,7 @@ const resSlots = () => (!score ? [] : isScales() ? score.events.map((e) => e.ind
 
 function roundFinished(e) {
   const fmt = (v) => (v === null ? '—' : Math.round(v) + '%');
-  showMessage(`Ronda completa · Exacto ${fmt(e.exact)} · Real ${fmt(e.real)}`);
+  showMessage(`Ronda completa · Exacto ${fmt(e.exact)}`);
   const history = store.load('history', []);
   history.push({
     date: new Date().toISOString(),
@@ -482,7 +482,8 @@ function shownRows() {
 /**
  * Acordes: compás -> medias. Escalas: escala (índice de cifrado) -> medias de
  * todas sus notas.
- * @returns {Map<number, {exact:number, real:number}>} (0..100)
+ * Solo el Exacto (decisión del usuario: el Real desaparece del todo).
+ * @returns {Map<number, {exact:number}>} (0..100)
  */
 function measureStats() {
   const out = new Map();
@@ -492,33 +493,29 @@ function measureStats() {
   if (isScales()) {
     for (const h of score.harmonies) {
       const ex = [];
-      const re = [];
       for (const ev of score.events) {
         if (ev.harmonyIndex !== h.index) continue;
         for (const r of rows) {
           const s = r.st[ev.index];
           if (!s) continue;
           ex.push(s[0] * 100);
-          if (s[1] + s[2] > 0) re.push((100 * s[1]) / (s[1] + s[2]));
         }
       }
-      if (ex.length) out.set(h.index, { exact: avg(ex), real: re.length ? avg(re) : 0 });
+      if (ex.length) out.set(h.index, { exact: avg(ex) });
     }
     return out;
   }
   for (const [mi] of score.measures.entries()) {
     const hs = score.harmonies.filter((h) => h.measureIndex === mi);
     const ex = [];
-    const re = [];
     for (const h of hs) {
       for (const r of rows) {
         const s = r.st[h.index];
         if (!s) continue;
         ex.push(s[0] * 100);
-        if (s[1] + s[2] > 0) re.push((100 * s[1]) / (s[1] + s[2]));
       }
     }
-    if (ex.length) out.set(mi, { exact: avg(ex), real: re.length ? avg(re) : 0 });
+    if (ex.length) out.set(mi, { exact: avg(ex) });
   }
   return out;
 }
@@ -1300,18 +1297,18 @@ $('btn-loop-col').addEventListener('click', () => { if (loop && loop.kind !== 'c
 const WEAK_REAL = 85;
 $('btn-loop-weak').addEventListener('click', () => {
   if (!loop || loop.kind === 'weak') return;
-  let list = [...measureStats()].filter(([, s]) => s.real < WEAK_REAL).map(([k]) => k).sort((a, b) => a - b);
+  let list = [...measureStats()].filter(([, s]) => s.exact < WEAK_REAL).map(([k]) => k).sort((a, b) => a - b);
   if (isScales()) {
     // Las claves son escalas: pasar a sus compases.
     list = list.flatMap((h) => { const [a, b] = scaleMeasures(h); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
   }
   if (!list.length) {
-    showMessage(measureStats().size ? `Ningún compás por debajo del ${WEAK_REAL} % de Real. ¡Bien!` : 'Aún no hay rondas con estadísticas por compás.');
+    showMessage(measureStats().size ? `Ningún compás por debajo del ${WEAK_REAL} % de Exacto. ¡Bien!` : 'Aún no hay rondas con estadísticas por compás.');
     return;
   }
   loopSelecting = false;
   setLoop({ kind: 'weak', a: list[0], b: list[list.length - 1], list },
-    `Bucle con los ${list.length} compases por debajo del ${WEAK_REAL} % de Real.`);
+    `Bucle con los ${list.length} compases por debajo del ${WEAK_REAL} % de Exacto.`);
 });
 $('score-select').addEventListener('change', (e) => { showMessage(''); selectScore(e.target.value); });
 $('btn-import').addEventListener('click', () => $('file-input').click());
