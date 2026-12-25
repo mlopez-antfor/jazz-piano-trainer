@@ -1,0 +1,3 @@
+Imágenes de digitación de las escalas (reducidas para la app).
+Origen: piano-fingering.org (https://en.piano-fingering.org/), web pública y gratuita.
+Se generan con tools/preparar_recursos.sh a partir de los originales de recursos/.
