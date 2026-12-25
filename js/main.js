@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=23';
-import { parseMusicXML } from './score.js?v=23';
-import { Keyboard } from './keyboard.js?v=23';
-import { WaitPractice } from './practice.js?v=23';
-import * as store from './storage.js?v=23';
-import * as lib from './library.js?v=23';
-import { LeadSheet } from './leadsheet.js?v=23';
-import { ScaleView } from './scaleview.js?v=23';
-import { detectChord } from './chords.js?v=23';
-import { TempoPractice } from './tempo.js?v=23';
-import * as audio from './audio.js?v=23';
-import { Backing } from './backing.js?v=23';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=24';
+import { parseMusicXML } from './score.js?v=24';
+import { Keyboard } from './keyboard.js?v=24';
+import { WaitPractice } from './practice.js?v=24';
+import * as store from './storage.js?v=24';
+import * as lib from './library.js?v=24';
+import { LeadSheet } from './leadsheet.js?v=24';
+import { ScaleView } from './scaleview.js?v=24';
+import { detectChord } from './chords.js?v=24';
+import { TempoPractice } from './tempo.js?v=24';
+import * as audio from './audio.js?v=24';
+import { Backing } from './backing.js?v=24';
 
 const $ = (id) => document.getElementById(id);
 
@@ -22,7 +22,7 @@ await store.syncFromServer(['settings', 'history']);
 
 // Solo se guardan rondas con el detalle de cada acorde (las que sirven para
 // las estadísticas). Las anteriores a la v12 se borran (decisión del usuario).
-const hasDetail = (r) => !!r && Array.isArray(r.st) && r.st.length > 0;
+const hasDetail = (r) => !!r && (r.kind === 'key' || (Array.isArray(r.st) && r.st.length > 0));
 {
   const h = store.load('history', []);
   const kept = Array.isArray(h) ? h.filter(hasDetail) : [];
@@ -50,6 +50,7 @@ const settings = {
   practiceMode: 'acordes', // 'escalas' | 'acordes' (Opciones → Modo de práctica)
   hand: 'rh',          // escalas: 'rh' | 'lh' | 'both'
   notes: {},           // comentarios editables por partitura ('modo|nombre' -> texto)
+  exercise: 1,         // Essentials: ejercicio elegido (1..6)
   ...store.load('settings', {}),
 };
 if (settings.flexRoot === false && !store.load('settings', {}).rootRange) settings.rootRange = 'exact'; // ajuste antiguo
@@ -61,6 +62,7 @@ if (settings.mode !== 'tempo') settings.mode = 'wait';
 if (![1, 2, 3].includes(settings.marginBeats)) settings.marginBeats = 1; // ½ tiempo ya no existe
 if (!['escalas', 'acordes'].includes(settings.practiceMode)) settings.practiceMode = 'acordes';
 if (!['rh', 'lh', 'both'].includes(settings.hand)) settings.hand = 'rh';
+if (![1, 2, 3, 4, 5, 6].includes(settings.exercise)) settings.exercise = 1;
 settings.notes = settings.notes || {};
 function saveSettings() { store.save('settings', settings); }
 
@@ -332,6 +334,7 @@ function onPracticeEvent(e) {
     roundRes[k] = e.result;
     if (e.hits !== undefined) roundStats[k] = [e.exact ? 1 : 0, e.hits, e.misses];
     if (settings.mode === 'tempo' && e.result !== 'miss') flash();
+    if (isScales()) keyResult(e);
   }
   if (e.type === 'newpass') { view().clearResults(); roundRes = {}; roundStats = {}; }
   if (e.type === 'ended') {
@@ -346,7 +349,8 @@ function onPracticeEvent(e) {
   // cuando la práctica termine de procesar el acorde.
   if (e.type === 'pass') Promise.resolve().then(updateControls);
   if (e.type === 'pass') {
-    roundFinished(e);
+    // Essentials: las rondas van por tonalidad (cada escala completa), no por pasada.
+    if (!isScales()) roundFinished(e);
     // Wait: la ronda siguiente, con otro orden (después de terminar este acorde).
     if (reshuffle && settings.mode === 'wait') Promise.resolve().then(() => wait.reorder(reshuffle()));
   }
@@ -372,6 +376,71 @@ const RES_NAME = { o: 'ok', l: 'late', m: 'miss' };
 // Los resultados van por cifrado en acordes y por nota (evento) en escalas.
 const resKey = (ev) => (isScales() ? ev.index : ev.harmonyIndex);
 const resSlots = () => (!score ? [] : isScales() ? score.events.map((e) => e.index) : score.harmonies.map((h) => h.index));
+
+// ---------- Essentials: rondas por tonalidad ----------
+// Cada escala tocada entera, desde su primera nota, es una ronda de esa
+// tonalidad (también repitiéndola en bucle). Se guarda con el ejercicio, la
+// mano, el modo y el tempo; el recuadro EXACTO y el círculo de quintas salen
+// de estas rondas.
+const KEY_POS = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'G♭': 6, 'F♯': 6, 'D♭': 7, 'C♯': 7, 'A♭': 8, 'E♭': 9, 'B♭': 10, F: 11 };
+let keyRun = {}; // índice de escala -> {n, firstTry, res:{índice de evento: resultado}}
+function scaleBounds(h) {
+  const idx = P().events.filter((e) => e.harmonyIndex === h).map((e) => e.index);
+  return { first: Math.min(...idx), last: Math.max(...idx), count: idx.length };
+}
+function keyResult(e) {
+  const h = e.event.harmonyIndex;
+  if (h < 0) return;
+  const b = scaleBounds(h);
+  if (e.event.index === b.first) keyRun[h] = { n: 0, firstTry: 0, res: {} };
+  const run = keyRun[h];
+  if (!run) return; // empezó a mitad de escala: esa vuelta no cuenta
+  run.n++;
+  if (e.result === 'ok') run.firstTry++;
+  run.res[e.event.index] = e.result;
+  if (e.event.index === b.last) {
+    delete keyRun[h];
+    if (run.n === b.count) keyRoundFinished(h, run, b);
+  }
+}
+function keyRoundFinished(h, run, b) {
+  const sym = score.harmonies[h].symbol;
+  const exact = (100 * run.firstTry) / run.n;
+  const codes = [];
+  for (let i = b.first; i <= b.last; i++) codes.push(RES_CODE[run.res[i]] || '.');
+  const history = store.load('history', []);
+  history.push({
+    date: new Date().toISOString(),
+    score: settings.lastScore,
+    kind: 'key', ex: settings.exercise, key: sym,
+    pmode: settings.practiceMode, hand: settings.hand,
+    mode: settings.mode, tempo: settings.mode === 'tempo' ? settings.tempo : null,
+    loop: null, exact, first: b.first, res: codes.join(''),
+  });
+  store.save('history', history.slice(-1000));
+  showMessage(`${ScaleView.scaleTitle(sym)} · Exacto ${Math.round(exact)}%`);
+  renderHistory();
+}
+function currentKeyIndex() {
+  const cur = P().current;
+  return cur && cur.harmonyIndex >= 0 ? cur.harmonyIndex : 0;
+}
+// Filtro común de las rondas de tonalidad (ejercicio, mano, modo y tempo).
+function keyRowMatch(r, ex) {
+  return r.kind === 'key' && r.ex === ex && sameScore(scoreKey(r.score), scoreKey(settings.lastScore)) &&
+    r.hand === settings.hand && r.mode === settings.mode && (settings.mode !== 'tempo' || r.tempo === settings.tempo);
+}
+/** Media de Exacto de las 4 últimas rondas de cada tonalidad: índice de escala -> % */
+function keyAverages(ex, all = store.load('history', [])) {
+  const out = new Map();
+  if (!score) return out;
+  for (const h of score.harmonies) {
+    const rows = all.filter((r) => keyRowMatch(r, ex) && r.key === h.symbol).slice(-LAST_ROUNDS);
+    if (rows.length) out.set(h.index, rows.reduce((a, r) => a + r.exact, 0) / rows.length);
+  }
+  return out;
+}
+const avgOf = (vals) => (vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null);
 
 function roundFinished(e) {
   const fmt = (v) => (v === null ? '—' : Math.round(v) + '%');
@@ -422,6 +491,10 @@ function audioEntryFor(name) {
 // Columnas de rondas anteriores (partitura y modo actuales, sin bucles).
 const HISTORY_SHOWN = 40; // más de las que caben: el resto se recorta por abajo
 function historyRows() {
+  if (isScales()) {
+    const key = score && score.harmonies[currentKeyIndex()] ? score.harmonies[currentKeyIndex()].symbol : '';
+    return store.load('history', []).filter((r) => keyRowMatch(r, settings.exercise) && r.key === key);
+  }
   return store.load('history', [])
     .filter((r) => sameScore(scoreKey(r.score), scoreKey(settings.lastScore)) && r.mode === settings.mode && !r.loop &&
       (r.pmode || 'acordes') === settings.practiceMode && (!isScales() || r.hand === settings.hand) &&
@@ -467,7 +540,94 @@ function renderHistory() {
   visibleRows = rows.slice().reverse(); // de la más reciente a la más antigua
   renderStats();
   updateStats();
+  renderEssentials();
 }
+
+// Essentials: «EXACTO Eb», círculo de quintas (media de cada tonalidad del
+// ejercicio y, en el centro, la de todas) y «% GENERAL» (media de los ejercicios).
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svgEl(name, attrs, text) {
+  const e = document.createElementNS(SVGNS, name);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function pctClass(v) { const r = Math.round(v); return r >= 95 ? 'great' : r >= 85 ? 'good' : ''; }
+function renderEssentials() {
+  const on = isScales() && !!score;
+  $('circle-box').hidden = !on;
+  const key = on && score.harmonies[currentKeyIndex()] ? score.harmonies[currentKeyIndex()].symbol : '';
+  $('exact-label').textContent = on ? `Exacto ${key}` : 'Exacto';
+  if (!on) return;
+  const all = store.load('history', []);
+  const avgs = keyAverages(settings.exercise, all);
+  const center = avgOf([...avgs.values()]);
+  const general = avgOf([1, 2, 3, 4, 5, 6].map((ex) => avgOf([...keyAverages(ex, all).values()])).filter((v) => v !== null));
+  const svg = svgEl('svg', { viewBox: '0 0 320 300', preserveAspectRatio: 'xMidYMid meet' });
+  const cx = 160, cy = 150, R = 78;
+  svg.appendChild(svgEl('circle', { class: 'cf-ring', cx, cy, r: R }));
+  const labels = ['C', 'G', 'D', 'A', 'E', 'B', 'F♯/G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F'];
+  const byPos = new Map();
+  for (const h of score.harmonies) if (h.symbol in KEY_POS) byPos.set(KEY_POS[h.symbol], h.index);
+  labels.forEach((lab, i) => {
+    const a = (-90 + i * 30) * Math.PI / 180;
+    const pt = (r) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    const [t1x, t1y] = pt(R - 5), [t2x, t2y] = pt(R + 5);
+    svg.appendChild(svgEl('line', { class: 'cf-tick', x1: t1x, y1: t1y, x2: t2x, y2: t2y }));
+    const h = byPos.get(i);
+    const [lx, ly] = pt(R + 22);
+    const t = svgEl('text', { class: 'cf-key' + (h === currentKeyIndex() ? ' current' : ''), x: lx, y: ly }, lab);
+    if (h !== undefined) { t.dataset.h = String(h); }
+    svg.appendChild(t);
+    const v = h !== undefined ? avgs.get(h) : undefined;
+    if (v !== undefined) {
+      const [px, py] = pt(R + 50);
+      svg.appendChild(svgEl('text', { class: 'cf-pct ' + pctClass(v), x: px, y: py }, Math.round(v) + '%'));
+    }
+  });
+  svg.appendChild(svgEl('text', { class: 'cf-center', x: cx, y: cy - 4 }, center === null ? '—' : Math.round(center) + '%'));
+  svg.appendChild(svgEl('text', { class: 'cf-center-label', x: cx, y: cy + 20 }, 'MEDIA'));
+  $('circle').textContent = '';
+  $('circle').appendChild(svg);
+  $('general').textContent = `% GENERAL: ${general === null ? '—' : Math.round(general) + '%'}`;
+}
+// Tocar una tonalidad del círculo: ir a esa escala.
+$('circle').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-h]');
+  if (t) jumpToScale(Number(t.dataset.h));
+});
+
+// ---------- Ejercicio (Essentials) ----------
+const EX_COUNT = 6;
+function updateExerciseUI(running) {
+  const b = $('btn-exercise');
+  if (isScales()) {
+    b.textContent = String(settings.exercise);
+    b.disabled = !!running;
+    b.title = $('ex-menu').querySelector(`[data-ex="${settings.exercise}"]`).textContent;
+  } else {
+    b.textContent = '2-5-1';
+    b.disabled = true;
+    b.title = 'Partitura de acordes 2-5-1';
+    $('ex-menu').hidden = true;
+  }
+  for (const o of $('ex-menu').querySelectorAll('button')) o.classList.toggle('selected', Number(o.dataset.ex) === settings.exercise);
+}
+$('btn-exercise').addEventListener('click', (e) => {
+  e.stopPropagation();
+  $('ex-menu').hidden = !$('ex-menu').hidden;
+});
+$('ex-menu').addEventListener('click', (e) => {
+  const o = e.target.closest('button[data-ex]');
+  if (!o || o.disabled) return;
+  e.stopPropagation();
+  settings.exercise = Math.min(EX_COUNT, Number(o.dataset.ex));
+  saveSettings();
+  $('ex-menu').hidden = true;
+  updateControls();
+  renderHistory();
+});
+document.addEventListener('click', () => { $('ex-menu').hidden = true; });
 
 // ---------- Estadísticas por compás ----------
 // Media de Exacto y Real de cada compás en las rondas que se ven en las
@@ -492,18 +652,7 @@ function measureStats() {
   const rows = shownRows().filter((r) => Array.isArray(r.st) && r.st.length);
   const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   if (isScales()) {
-    for (const h of score.harmonies) {
-      const ex = [];
-      for (const ev of score.events) {
-        if (ev.harmonyIndex !== h.index) continue;
-        for (const r of rows) {
-          const s = r.st[ev.index];
-          if (!s) continue;
-          ex.push(s[0] * 100);
-        }
-      }
-      if (ex.length) out.set(h.index, { exact: avg(ex) });
-    }
+    for (const [h, v] of keyAverages(settings.exercise)) out.set(h, { exact: v });
     return out;
   }
   for (const [mi] of score.measures.entries()) {
@@ -540,7 +689,8 @@ function showRound(row) {
   view().clearResults();
   shownRound = row && row.res ? row.date : null;
   if (shownRound) {
-    [...row.res].forEach((ch, i) => { if (RES_NAME[ch]) view().setResult(i, RES_NAME[ch]); });
+    const off = row.kind === 'key' ? row.first : 0; // ronda de tonalidad: desde su primera nota
+    [...row.res].forEach((ch, i) => { if (RES_NAME[ch]) view().setResult(off + i, RES_NAME[ch]); });
     const d = new Date(row.date);
     showMessage(`Ronda del ${d.getDate()}/${d.getMonth() + 1} a las ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`);
   } else if (row) {
@@ -624,6 +774,7 @@ let tickTimer = 0;
 const backing = new Backing();
 function stopAll() {
   roundRes = {};
+  keyRun = {};
   roundStats = {};
   if (shownRound) { shownRound = null; renderHistory(); }
   clearInterval(tickTimer);
@@ -716,6 +867,7 @@ function updateControls() {
   $('btn-hand-rh').classList.toggle('selected', settings.hand !== 'lh');
   $('btn-hand-lh').classList.toggle('selected', settings.hand !== 'rh');
   $('btn-hand-rh').disabled = $('btn-hand-lh').disabled = running;
+  updateExerciseUI(running);
   $('btn-loop-weak').classList.toggle('selected', !!loop && loop.kind === 'weak');
   const a = currentAudio();
   const usable = audioUsable();
@@ -933,11 +1085,14 @@ function scheduleRender() {
   requestAnimationFrame(() => { renderQueued = false; render(); });
 }
 
+let lastKeyShown = -1;
 function render() {
   const practice = P();
   const ev = practice.current;
   const r = practice.lastEval;
   view().setCurrent(ev);
+  // Essentials: al cambiar de tonalidad, su recuadro EXACTO.
+  if (isScales() && score && currentKeyIndex() !== lastKeyShown) { lastKeyShown = currentKeyIndex(); renderHistory(); }
   renderPlayed(ev);
 
   const states = new Map();
@@ -1450,7 +1605,8 @@ $('btn-start').addEventListener('click', async () => {
 // Tocar una casilla de escala: con bucle, elige la primera y la última escala
 // del bucle; si no, salta a esa escala.
 let loopScaleStart = null;
-const scaleView = new ScaleView($('scaleview'), $('sv-keys'), (h) => {
+const scaleView = new ScaleView($('scaleview'), $('sv-keys'), (h) => jumpToScale(h));
+function jumpToScale(h) {
   if (!score || isRunning()) return;
   if (loop) {
     if (loopScaleStart === null) {
@@ -1470,7 +1626,7 @@ const scaleView = new ScaleView($('scaleview'), $('sv-keys'), (h) => {
   const i = practice.events.findIndex((e) => e.harmonyIndex === h);
   if (i >= 0) practice.goTo(i);
   updateControls();
-});
+}
 
 /** Vista que ocupa la izquierda: lead sheet (acordes) o escalas. */
 function view() { return isScales() ? scaleView : leadsheet; }

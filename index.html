@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Jazz Piano Trainer</title>
-  <link rel="stylesheet" href="css/app.css?v=23">
+  <link rel="stylesheet" href="css/app.css?v=24">
 </head>
 <body>
   <!-- Iconos (líneas, todos del mismo estilo, como en VideoPiano). Se usan con <svg class="ico"><use href="#i-…"/></svg> -->
@@ -56,7 +56,7 @@
     <span id="save-status" class="save-status" hidden title="Los cambios se guardan en el navegador y se subirán al Mac cuando responda">⚠ Sin conexión con el Mac: no se guarda allí</span>
     <div id="message" class="message"></div>
     <div id="state" class="state"></div>
-    <span id="app-version" class="version" title="Versión publicada">v23</span>
+    <span id="app-version" class="version" title="Versión publicada">v24</span>
   </header>
 
   <!-- Herramientas: solo iconos -->
@@ -121,6 +121,18 @@
       <div class="right-body">
     <section class="panel">
       <div class="transport">
+        <!-- Ejercicio (Essentials); en las partituras 2-5-1, desactivado con «2-5-1» -->
+        <div class="ex-wrap">
+          <button id="btn-exercise" class="tool ex-btn" title="Ejercicio" aria-label="Ejercicio" disabled>2-5-1</button>
+          <div id="ex-menu" class="ex-menu" hidden>
+            <button data-ex="1">1 · Escala mayor en 2 octavas</button>
+            <button data-ex="2" disabled>2 · Bajar la 3.ª y la 7.ª: modo dórico en 2 octavas <i>(próximamente)</i></button>
+            <button data-ex="3" disabled>3 · Inversiones de las tríadas mayores en 2 octavas <i>(próximamente)</i></button>
+            <button data-ex="4" disabled>4 · Inversiones de las tríadas menores en 2 octavas <i>(próximamente)</i></button>
+            <button data-ex="5" disabled>5 · Cuatriadas diatónicas de la escala mayor (M/m/m/M/D/m/m7♭5) <i>(próximamente)</i></button>
+            <button data-ex="6" disabled>6 · Progresión 2-5-1 a 3 notas, tipo A y tipo B <i>(próximamente)</i></button>
+          </div>
+        </div>
         <button id="btn-play" class="tool" title="Empezar" aria-label="Empezar">
           <svg class="ico"><use href="#i-play"/></svg>
         </button>
@@ -142,12 +154,17 @@
           </div>
         </div>
         <div class="score-box exact-box">
-          <div class="label">Exacto</div>
+          <div class="label" id="exact-label">Exacto</div>
           <div class="exact-body">
             <ol id="hist-exact" class="history" aria-label="Últimas rondas: Exacto"></ol>
             <div id="pct-exact" class="pct" title="Media de las 4 últimas rondas">—</div>
           </div>
         </div>
+      </div>
+      <!-- Essentials: círculo de quintas con el Exacto de cada tonalidad -->
+      <div id="circle-box" class="circle-box" hidden>
+        <div id="circle" class="circle"></div>
+        <div id="general" class="general">% GENERAL: —</div>
       </div>
       <span class="spacer"></span>
       <div class="backup">
@@ -263,6 +280,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=23"></script>
+  <script type="module" src="js/main.js?v=24"></script>
 </body>
 </html>
