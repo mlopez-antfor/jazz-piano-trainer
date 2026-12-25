@@ -420,6 +420,8 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .sv-sep-hand { stroke-dasharray: 2 0; stroke-width: 1.4; }
 .sv-head { fill: #f2f2f2; }
 .sv-stem { stroke: #f2f2f2; stroke-width: 1.6; }
+.sv-label { fill: #e8edf3; font-size: 17px; font-weight: 600; text-anchor: middle; }
+.sv-col.current .sv-label { fill: #ffd54a; }
 .sv-finger { font-size: 15px; font-weight: 700; text-anchor: middle; }
 .sv-finger.rh { fill: #8fb8ff; }
 .sv-finger.lh { fill: #ffb38a; }

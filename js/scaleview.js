@@ -237,6 +237,9 @@ export class ScaleView {
       // Columnas (una por nota) para el resaltado y los colores.
       const cols = row.map((ev, i) => ({ ev, x: x0 + step * (i + 0.5) }));
       const rowTop = y;
+      // Nombre de cada acorde (C/E, Fm7…) encima de todo, si el archivo lo trae.
+      const hasLabels = row.some((ev) => ev.label);
+      if (hasLabels) y += 26;
       const staves = [];
       hands.forEach((hand, hi) => {
         // Notas de esta mano repartidas entre sol (C4 o más) y fa (por debajo).
@@ -264,7 +267,8 @@ export class ScaleView {
           { clef: 'bass', bottom: BASS_BOTTOM, list: pickClef(false) },
         ].filter((g) => g.list.some(Boolean));
         if (hi > 0 && groups.length) { staves.push({ sep: true }); }
-        const rowsF = Math.max(1, ...notes.map((arr) => (arr ? arr.length : 0))); // filas de dedos
+        // Filas de dedos: tantas como notas con digitación en un mismo acorde (0 = sin fila).
+        const rowsF = Math.max(0, ...notes.map((arr) => (arr ? arr.filter((d) => d.n.finger != null).length : 0)));
         for (const g of groups) staves.push({ ...g, hand: hand.key, fingerRows: rowsF });
       });
       // Colocar los pentagramas. Misma mano: sol y fa a la distancia de un
@@ -291,7 +295,7 @@ export class ScaleView {
         const r = reach(st);
         const sameHand = prev && prev.hand === st.hand;
         // Encima: líneas adicionales y plicas, la fila de dedos (derecha) y el 8va.
-        const above = (r.hi - (st.bottom + 8)) * (S / 2) + (!sameHand && st.hand === 'r' ? 26 + (st.fingerRows - 1) * FROW : 4) + (r.ottava ? 22 : 0);
+        const above = (r.hi - (st.bottom + 8)) * (S / 2) + (!sameHand && st.hand === 'r' && st.fingerRows ? 26 + (st.fingerRows - 1) * FROW : 4) + (r.ottava ? 22 : 0);
         st.top = sameHand ? prev.bottomY + 2 * S : y + Math.max(above, 4);
         st.bottomY = st.top + 4 * S;
         st.lowY = st.bottomY + (st.bottom - r.lo) * (S / 2); // lo más bajo que dibuja
@@ -299,7 +303,7 @@ export class ScaleView {
         y = Math.max(st.bottomY, st.lowY) + 6;
         prev = st;
         const isLastOfHand = (() => { const i = staves.indexOf(st); const n = staves[i + 1]; return !n || n.sep || n.hand !== st.hand; })();
-        if (isLastOfHand && st.hand === 'l') y += 22 + (st.fingerRows - 1) * FROW; // filas de dedos de la izquierda
+        if (isLastOfHand && st.hand === 'l') y += st.fingerRows ? 22 + (st.fingerRows - 1) * FROW : 4; // filas de dedos de la izquierda
       }
       // Fila de dedos de cada mano.
       for (const hand of ['r', 'l']) {
@@ -326,6 +330,7 @@ export class ScaleView {
         this.cols.set(c.ev.index, g);
         const res = this.results.get(c.ev.index);
         if (res) g.classList.add('res-' + res);
+        if (c.ev.label) g.appendChild(el('text', { class: 'sv-label', x: c.x, y: rowTop + 19 }, c.ev.label));
       });
       let first = true;
       for (const st of staves) {
@@ -391,7 +396,10 @@ export class ScaleView {
   }
 
   _ottava(svg, st, x1, x2) {
-    const yo = (st.laneY != null ? Math.min(st.laneY - (st.hand === 'r' ? (st.fingerRows - 1) * FROW : 0), st.top) : st.top) - 20;
+    // Encima de la fila de dedos; sin dedos, justo encima de la nota más alta.
+    const yo = st.fingerRows
+      ? (st.laneY != null ? Math.min(st.laneY - (st.hand === 'r' ? (st.fingerRows - 1) * FROW : 0), st.top) : st.top) - 20
+      : Math.min(st.highY, st.top) - 12;
     svg.appendChild(el('text', { class: 'sv-8va', x: x1 - 8, y: yo }, '8va'));
     svg.appendChild(el('line', { class: 'sv-8va-line', x1: x1 + 18, x2, y1: yo - 4, y2: yo - 4 }));
     svg.appendChild(el('line', { class: 'sv-8va-line', x1: x2, x2, y1: yo - 4, y2: yo + 4 }));

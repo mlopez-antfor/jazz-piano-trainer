@@ -102,6 +102,7 @@ export function parseMusicXML(text) {
   const notesByTime = new Map(); // key -> {startQ, measureIndex, notes:[]}
   const harmonies = [];     // {timeQ, symbol}
   const sections = [];      // marcas de ensayo: {measureIndex, text}
+  const labels = new Map(); // texto encima de una nota (<words>): instante -> texto (nombre del acorde)
   let tempo = null;
 
   parts.forEach((part, partIndex) => {
@@ -149,6 +150,8 @@ export function parseMusicXML(text) {
               for (const dt of el.children) {
                 const r = dt.localName === 'direction-type' ? child(dt, 'rehearsal') : null;
                 if (r && r.textContent.trim()) sections.push({ measureIndex: mi, text: r.textContent.trim() });
+                const w = dt.localName === 'direction-type' ? child(dt, 'words') : null;
+                if (w && w.textContent.trim()) labels.set((measureStartQ + pos / divisions).toFixed(6), w.textContent.trim());
               }
             }
             break;
@@ -244,6 +247,8 @@ export function parseMusicXML(text) {
     ev.symbol = h >= 0 ? uniqueHarmonies[h].symbol : '';
     ev.measureNumber = measures[ev.measureIndex]?.number ?? String(ev.measureIndex + 1);
     ev.notes.sort((a, b) => a.midi - b.midi);
+    const lab = labels.get(ev.startQ.toFixed(6));
+    if (lab) ev.label = lab; // p. ej. «Fm7» o «C/E» (la vista de escalas lo pone encima)
   });
 
   // Comentarios que trae el propio archivo (texto inicial editable en la app).
