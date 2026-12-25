@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=28';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=28';
-import { Keyboard } from './keyboard.js?v=28';
-import { WaitPractice } from './practice.js?v=28';
-import * as store from './storage.js?v=28';
-import * as lib from './library.js?v=28';
-import { LeadSheet } from './leadsheet.js?v=28';
-import { ScaleView } from './scaleview.js?v=28';
-import { detectChord } from './chords.js?v=28';
-import { TempoPractice } from './tempo.js?v=28';
-import * as audio from './audio.js?v=28';
-import { Backing } from './backing.js?v=28';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=29';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=29';
+import { Keyboard } from './keyboard.js?v=29';
+import { WaitPractice } from './practice.js?v=29';
+import * as store from './storage.js?v=29';
+import * as lib from './library.js?v=29';
+import { LeadSheet } from './leadsheet.js?v=29';
+import { ScaleView } from './scaleview.js?v=29';
+import { detectChord } from './chords.js?v=29';
+import { TempoPractice } from './tempo.js?v=29';
+import * as audio from './audio.js?v=29';
+import { Backing } from './backing.js?v=29';
 
 const $ = (id) => document.getElementById(id);
 
@@ -566,7 +566,12 @@ function renderEssentials() {
   const all = store.load('history', []);
   const avgs = keyAverages(settings.exercise, all);
   const center = avgOf([...avgs.values()]);
-  const general = avgOf([1, 2, 3, 4, 5, 6].map((ex) => avgOf([...keyAverages(ex, all).values()])).filter((v) => v !== null));
+  // % GENERAL: los 6 ejercicios × 12 tonalidades; lo que aún no tiene ninguna
+  // ronda cuenta como 0 % (decisión del usuario).
+  const general = Array.from({ length: 6 }, (_, k) => {
+    const sum = [...keyAverages(k + 1, all).values()].reduce((a, v) => a + v, 0);
+    return sum / 12;
+  }).reduce((a, v) => a + v, 0) / 6;
   const svg = svgEl('svg', { viewBox: '0 0 320 300', preserveAspectRatio: 'xMidYMid meet' });
   const cx = 160, cy = 150, R = 78;
   svg.appendChild(svgEl('circle', { class: 'cf-ring', cx, cy, r: R }));
@@ -602,7 +607,7 @@ function renderEssentials() {
   svg.appendChild(svgEl('text', { class: 'cf-center-label', x: cx, y: cy + 20 }, 'MEDIA'));
   $('circle').textContent = '';
   $('circle').appendChild(svg);
-  $('general').textContent = `% GENERAL: ${general === null ? '—' : Math.round(general) + '%'}`;
+  $('general').textContent = `% GENERAL: ${Math.round(general)}%`;
 }
 // Tocar una tonalidad del círculo: ir a esa escala.
 $('circle').addEventListener('click', (e) => {
@@ -889,7 +894,13 @@ function pause() {
 }
 
 function restart() {
+  // Escalas: ↺ vuelve al principio de la escala actual, no de todo el ejercicio.
+  const h = isScales() && score ? currentKeyIndex() : -1;
   stopAll();
+  if (h > 0) {
+    const i = P().events.findIndex((e) => e.harmonyIndex === h);
+    if (i > 0) P().goTo(i);
+  }
   showMessage('');
   updateControls();
   render();
@@ -917,6 +928,7 @@ function updateControls() {
   $('btn-hand-rh').hidden = $('btn-hand-lh').hidden = !isScales();
   $('played-panel').classList.toggle('with-hands', isScales());
   updateExerciseUI(running);
+  $('btn-stats').disabled = isScales(); // en escalas los porcentajes ya están en el círculo
   $('btn-loop-weak').classList.toggle('selected', !!loop && loop.kind === 'weak');
   const a = currentAudio();
   const usable = audioUsable();
