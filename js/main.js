@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=35';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=35';
-import { Keyboard } from './keyboard.js?v=35';
-import { WaitPractice } from './practice.js?v=35';
-import * as store from './storage.js?v=35';
-import * as lib from './library.js?v=35';
-import { LeadSheet } from './leadsheet.js?v=35';
-import { ScaleView } from './scaleview.js?v=35';
-import { detectChord } from './chords.js?v=35';
-import { TempoPractice } from './tempo.js?v=35';
-import * as audio from './audio.js?v=35';
-import { Backing } from './backing.js?v=35';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=36';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=36';
+import { Keyboard } from './keyboard.js?v=36';
+import { WaitPractice } from './practice.js?v=36';
+import * as store from './storage.js?v=36';
+import * as lib from './library.js?v=36';
+import { LeadSheet } from './leadsheet.js?v=36';
+import { ScaleView } from './scaleview.js?v=36';
+import { detectChord } from './chords.js?v=36';
+import { TempoPractice } from './tempo.js?v=36';
+import * as audio from './audio.js?v=36';
+import { Backing } from './backing.js?v=36';
 
 const $ = (id) => document.getElementById(id);
 

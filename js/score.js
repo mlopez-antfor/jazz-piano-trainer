@@ -189,10 +189,10 @@ export function parseMusicXML(text) {
             if (!ev.notes.some((n) => n.midi === midi)) {
               // name: nota escrita (p. ej. «C♭»); finger: digitación si la trae.
               const tech = child(child(el, 'notations') || el, 'technical');
-              // Varias digitaciones (la principal y alternativas): «3/2».
-              const fings = tech ? [...tech.children].filter((c) => c.localName === 'fingering').map((c) => c.textContent.trim()).filter(Boolean) : [];
-              const uniq = [...new Set(fings)];
-              const finger = !uniq.length ? null : uniq.length === 1 ? (Number(uniq[0]) || uniq[0]) : uniq.join('/');
+              // Solo la digitación principal (la del profesor): las alternativas
+              // (<fingering alternate="yes">) se ignoran (decisión del usuario).
+              const fing = tech ? [...tech.children].find((c) => c.localName === 'fingering' && c.getAttribute('alternate') !== 'yes' && c.textContent.trim()) : null;
+              const finger = fing ? (Number(fing.textContent.trim()) || fing.textContent.trim()) : null;
               ev.notes.push({ midi, staff, part: partIndex, name: step + accidental(alter), finger });
             }
             ev.durQ = Math.max(ev.durQ, duration / divisions);
