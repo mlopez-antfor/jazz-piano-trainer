@@ -121,7 +121,7 @@ export class ScaleView {
     this.shown = h;
     this.keys.forEach((k, i) => k && k.classList.toggle('current', i === h));
     this._draw(this.byScale[h] || []);
-    if (this.imageMode) this._drawImages();
+    if (this.imageMode) this._applyMode();
   }
 
   // ---------- Imágenes de digitación ----------
@@ -135,10 +135,17 @@ export class ScaleView {
 
   _applyMode() {
     if (!this.staffBox) return;
-    this.staffBox.hidden = this.imageMode;
-    this.imgBox.hidden = !this.imageMode;
+    // Una escala sin imágenes (p. ej. C mayor, que no las necesita) se ve en pentagrama.
+    const show = this.imageMode && this._hasImages();
+    this.staffBox.hidden = show;
+    this.imgBox.hidden = !show;
     this.imgKey = '';
-    if (this.imageMode) this._drawImages();
+    if (show) this._drawImages();
+  }
+
+  _hasImages() {
+    const h = this.score && this.score.harmonies[this.shown];
+    return !!(h && this.imageFor && this.imageFor(h.symbol, 'RH', 'ASC'));
   }
 
   /**
@@ -147,7 +154,7 @@ export class ScaleView {
    * bajada) e izquierda abajo. Se marca la del sentido en que se va.
    */
   _drawImages() {
-    if (!this.score || this.shown < 0 || !this.score.harmonies[this.shown]) return;
+    if (!this.score || this.shown < 0 || !this.score.harmonies[this.shown] || this.imgBox.hidden) return;
     const sym = this.score.harmonies[this.shown].symbol;
     const hands = [];
     if (this.hand !== 'lh') hands.push('RH');

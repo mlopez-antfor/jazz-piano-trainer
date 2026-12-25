@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=33';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=33';
-import { Keyboard } from './keyboard.js?v=33';
-import { WaitPractice } from './practice.js?v=33';
-import * as store from './storage.js?v=33';
-import * as lib from './library.js?v=33';
-import { LeadSheet } from './leadsheet.js?v=33';
-import { ScaleView } from './scaleview.js?v=33';
-import { detectChord } from './chords.js?v=33';
-import { TempoPractice } from './tempo.js?v=33';
-import * as audio from './audio.js?v=33';
-import { Backing } from './backing.js?v=33';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=34';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=34';
+import { Keyboard } from './keyboard.js?v=34';
+import { WaitPractice } from './practice.js?v=34';
+import * as store from './storage.js?v=34';
+import * as lib from './library.js?v=34';
+import { LeadSheet } from './leadsheet.js?v=34';
+import { ScaleView } from './scaleview.js?v=34';
+import { detectChord } from './chords.js?v=34';
+import { TempoPractice } from './tempo.js?v=34';
+import * as audio from './audio.js?v=34';
+import { Backing } from './backing.js?v=34';
 
 const $ = (id) => document.getElementById(id);
 
@@ -601,7 +601,9 @@ function renderEssentials() {
     const [t1x, t1y] = pt(R - 5), [t2x, t2y] = pt(R + 5);
     svg.appendChild(svgEl('line', { class: 'cf-tick', x1: t1x, y1: t1y, x2: t2x, y2: t2y }));
     const h = byPos.get(i);
-    const lab = h !== undefined ? score.harmonies[h].symbol : lab0; // la escala tal como está escrita (G♭, C♯…)
+    let lab = h !== undefined ? score.harmonies[h].symbol : lab0; // la escala tal como está escrita (G♭, C♯…)
+    // Escalas mayores enarmónicas: los dos nombres, como en las imágenes de digitación (decisión del usuario).
+    if (EX_QUALITY[settings.exercise] === 'mayor' && ENHARMONIC[lab]) lab = ENHARMONIC[lab];
     // Zona táctil grande: un círculo que cubre la tonalidad y su porcentaje.
     const g = svgEl('g', { class: 'cf-g' + (h === currentKeyIndex() ? ' current' : '') });
     if (h !== undefined) {
@@ -612,7 +614,7 @@ function renderEssentials() {
     const [hx, hy] = pt(R + 36);
     g.appendChild(svgEl('circle', { class: 'cf-hit', cx: hx, cy: hy, r: 27 }));
     // Tonalidad arriba y porcentaje debajo, los dos centrados en su círculo.
-    g.appendChild(svgEl('text', { class: 'cf-key' + (h === currentKeyIndex() ? ' current' : ''), x: hx, y: hy - 8 }, lab));
+    g.appendChild(svgEl('text', { class: 'cf-key' + (lab.includes('/') ? ' two' : '') + (h === currentKeyIndex() ? ' current' : ''), x: hx, y: hy - 8 }, lab));
     svg.appendChild(g);
     const v = h !== undefined ? (avgs.get(h) ?? 0) : undefined;
     if (v !== undefined) {
@@ -634,6 +636,7 @@ $('circle').addEventListener('click', (e) => {
 
 // ---------- Ejercicio (Essentials) ----------
 const EX_COUNT = 6;
+const ENHARMONIC = { 'D♭': 'D♭/C♯', 'G♭': 'G♭/F♯', 'B': 'B/C♭' };
 const EX_QUALITY = { 1: 'mayor', 2: 'dórico' }; // nombre de la escala de cada ejercicio
 // Ejercicios que trae el archivo (marcas de ensayo «Ejercicio N»).
 const availableExercises = () => (fullScore ? exerciseNumbers(fullScore) : [1]);
@@ -1717,8 +1720,9 @@ let loopScaleStart = null;
 const scaleView = new ScaleView($('scaleview'), $('sv-keys'), (h) => jumpToScale(h));
 // Imágenes de digitación de las escalas mayores (ejercicio 1), dentro de la app:
 // recursos/escalas/mayor/F-RH-ASC.jpg (bemol = b, sostenido = s). Las prepara tools/preparar_recursos.sh.
+// C mayor no tiene (no las necesita, decisión del usuario): se ve el pentagrama.
 scaleView.imageFor = (sym, hand, dir) =>
-  settings.exercise === 1 ? `recursos/escalas/mayor/${sym.replace('♭', 'b').replace('♯', 's')}-${hand}-${dir}.jpg` : null;
+  settings.exercise === 1 && sym !== 'C' ? `recursos/escalas/mayor/${sym.replace('♭', 'b').replace('♯', 's')}-${hand}-${dir}.jpg` : null;
 function jumpToScale(h) {
   if (!score || isRunning()) return;
   if (loop) {
