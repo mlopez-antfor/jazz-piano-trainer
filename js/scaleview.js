@@ -133,7 +133,7 @@ export class ScaleView {
     if (this.hand !== 'lh') hands.push({ key: 'r', pick: (ev) => ev.notes.find((n) => n.staff === 1) });
     if (this.hand !== 'rh') hands.push({ key: 'l', pick: (ev) => ev.notes.find((n) => n.staff >= 2) });
 
-    const svg = el('svg', { class: 'sv-svg', preserveAspectRatio: 'xMidYMin meet' });
+    const svg = el('svg', { class: 'sv-svg', preserveAspectRatio: 'xMidYMid meet' });
     let y = 4;
     const rows = [evs.slice(0, PER_ROW), evs.slice(PER_ROW)];
     rows.forEach((row, ri) => {

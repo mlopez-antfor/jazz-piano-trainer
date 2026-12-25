@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Jazz Piano Trainer</title>
-  <link rel="stylesheet" href="css/app.css?v=25">
+  <link rel="stylesheet" href="css/app.css?v=26">
 </head>
 <body>
   <!-- Iconos (líneas, todos del mismo estilo, como en VideoPiano). Se usan con <svg class="ico"><use href="#i-…"/></svg> -->
@@ -56,7 +56,7 @@
     <span id="save-status" class="save-status" hidden title="Los cambios se guardan en el navegador y se subirán al Mac cuando responda">⚠ Sin conexión con el Mac: no se guarda allí</span>
     <div id="message" class="message"></div>
     <div id="state" class="state"></div>
-    <span id="app-version" class="version" title="Versión publicada">v25</span>
+    <span id="app-version" class="version" title="Versión publicada">v26</span>
   </header>
 
   <!-- Herramientas: solo iconos -->
@@ -64,16 +64,7 @@
   <main class="stage">
     <section id="leadsheet" class="leadsheet" aria-label="Lead sheet"></section>
     <section id="scales" class="scales" hidden aria-label="Escalas">
-      <div class="sv-bar">
-        <button id="btn-hand-lh" class="tool hand-btn" title="Mano izquierda" aria-label="Mano izquierda">
-          <span class="hand-ico mirror"><svg class="ico"><use href="#i-mano"/></svg></span><span class="hand-letter">I</span>
-        </button>
-        <button id="btn-hand-rh" class="tool hand-btn" title="Mano derecha" aria-label="Mano derecha">
-          <span class="hand-ico"><svg class="ico"><use href="#i-mano"/></svg></span><span class="hand-letter">D</span>
-        </button>
-        <span class="sep"></span>
-        <div id="sv-keys" class="sv-keys"></div>
-      </div>
+      <div id="sv-keys" class="sv-keys" hidden></div><!-- estado interno; las escalas se eligen en el círculo -->
       <div id="scaleview" class="scaleview"></div>
     </section>
     <div class="right">
@@ -152,6 +143,14 @@
             <div id="played" class="chord">—</div>
             <div id="played-notes" class="played-notes"></div>
           </div>
+          <!-- Escalas: manos en las esquinas de abajo -->
+        <button id="btn-hand-lh" class="tool hand-btn" hidden title="Mano izquierda" aria-label="Mano izquierda">
+          <span class="hand-ico mirror"><svg class="ico"><use href="#i-mano"/></svg></span><span class="hand-letter">I</span>
+        </button>
+        <button id="btn-hand-rh" class="tool hand-btn" hidden title="Mano derecha" aria-label="Mano derecha">
+          <span class="hand-ico"><svg class="ico"><use href="#i-mano"/></svg></span><span class="hand-letter">D</span>
+        </button>
+
         </div>
         <div class="score-box exact-box">
           <div class="label" id="exact-label">Exacto</div>
@@ -280,6 +279,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=25"></script>
+  <script type="module" src="js/main.js?v=26"></script>
 </body>
 </html>

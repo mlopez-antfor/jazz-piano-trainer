@@ -376,12 +376,17 @@ button.primary { background: var(--accent); border-color: var(--accent); }
   background: var(--panel); border-radius: 16px; padding: 8px 10px;
 }
 .scales[hidden], .leadsheet[hidden] { display: none; }
-.sv-bar { display: flex; align-items: center; gap: 4px; }
-.hand-btn { width: 44px; height: 46px; flex-direction: column; gap: 0; position: relative; }
+.hand-btn { width: 44px; height: 46px; flex-direction: column; gap: 0; position: absolute; bottom: 6px; }
+#btn-hand-lh { left: 6px; }
+#btn-hand-rh { right: 6px; }
+.hand-btn[hidden] { display: none; }
+#played-panel { position: relative; }
+#played-panel.with-hands { min-height: 118px; padding-bottom: 54px; }
 .hand-ico svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
 .hand-ico.mirror svg { transform: scaleX(-1); }
 .hand-letter { font-size: 11px; font-weight: 700; line-height: 1; }
 .sv-keys { flex: 1; min-width: 0; display: flex; gap: 3px; }
+.sv-keys[hidden] { display: none; }
 .sv-key {
   flex: 1; min-width: 0; height: 46px; min-height: 0; padding: 0;
   font-size: 17px; font-weight: 600; border-radius: 8px;
@@ -467,7 +472,12 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .circle svg { width: 100%; height: 100%; display: block; }
 .cf-ring { fill: none; stroke: #5a6170; stroke-width: 2; }
 .cf-tick { stroke: #5a6170; stroke-width: 2; }
-.cf-key { fill: #cfd8e3; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; cursor: pointer; }
+.cf-key { fill: #cfd8e3; font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.cf-hit { fill: transparent; stroke: none; cursor: pointer; }
+.cf-g.current .cf-hit { fill: rgba(74, 144, 226, 0.22); }
+.cf-g.in-loop .cf-hit { stroke: #7e57c2; stroke-width: 3; }
+.cf-g.loop-out { opacity: 0.35; }
+.cf-pct { pointer-events: none; }
 .cf-key.current { fill: #ffd54a; }
 .cf-pct { font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; fill: var(--wrong); }
 .cf-pct.good { fill: #ffd54a; }

@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=25';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=25';
-import { Keyboard } from './keyboard.js?v=25';
-import { WaitPractice } from './practice.js?v=25';
-import * as store from './storage.js?v=25';
-import * as lib from './library.js?v=25';
-import { LeadSheet } from './leadsheet.js?v=25';
-import { ScaleView } from './scaleview.js?v=25';
-import { detectChord } from './chords.js?v=25';
-import { TempoPractice } from './tempo.js?v=25';
-import * as audio from './audio.js?v=25';
-import { Backing } from './backing.js?v=25';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=26';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=26';
+import { Keyboard } from './keyboard.js?v=26';
+import { WaitPractice } from './practice.js?v=26';
+import * as store from './storage.js?v=26';
+import * as lib from './library.js?v=26';
+import { LeadSheet } from './leadsheet.js?v=26';
+import { ScaleView } from './scaleview.js?v=26';
+import { detectChord } from './chords.js?v=26';
+import { TempoPractice } from './tempo.js?v=26';
+import * as audio from './audio.js?v=26';
+import { Backing } from './backing.js?v=26';
 
 const $ = (id) => document.getElementById(id);
 
@@ -153,6 +153,7 @@ async function selectScore(id) {
     saveSettings();
     updateBackingSource();
     renderHistory();
+    updateControls(); // el menú de ejercicios depende de lo que trae el archivo
   } catch (err) {
     if (token !== loadToken) return;
     score = fullScore = null;
@@ -572,20 +573,29 @@ function renderEssentials() {
   const labels = ['C', 'G', 'D', 'A', 'E', 'B', 'F♯/G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F'];
   const byPos = new Map();
   for (const h of score.harmonies) if (h.symbol in KEY_POS) byPos.set(KEY_POS[h.symbol], h.index);
-  labels.forEach((lab, i) => {
+  labels.forEach((lab0, i) => {
     const a = (-90 + i * 30) * Math.PI / 180;
     const pt = (r) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
     const [t1x, t1y] = pt(R - 5), [t2x, t2y] = pt(R + 5);
     svg.appendChild(svgEl('line', { class: 'cf-tick', x1: t1x, y1: t1y, x2: t2x, y2: t2y }));
     const h = byPos.get(i);
+    const lab = h !== undefined ? score.harmonies[h].symbol : lab0; // la escala tal como está escrita (G♭, C♯…)
+    // Zona táctil grande: un círculo que cubre la tonalidad y su porcentaje.
+    const g = svgEl('g', { class: 'cf-g' + (h === currentKeyIndex() ? ' current' : '') });
+    if (h !== undefined) {
+      g.dataset.h = String(h);
+      const k = scaleView.keys[h];
+      if (k) { g.classList.toggle('in-loop', k.classList.contains('in-loop')); g.classList.toggle('loop-out', k.classList.contains('loop-out')); }
+    }
+    const [hx, hy] = pt(R + 36);
+    g.appendChild(svgEl('circle', { class: 'cf-hit', cx: hx, cy: hy, r: 27 }));
     const [lx, ly] = pt(R + 22);
-    const t = svgEl('text', { class: 'cf-key' + (h === currentKeyIndex() ? ' current' : ''), x: lx, y: ly }, lab);
-    if (h !== undefined) { t.dataset.h = String(h); }
-    svg.appendChild(t);
+    g.appendChild(svgEl('text', { class: 'cf-key' + (h === currentKeyIndex() ? ' current' : ''), x: lx, y: ly }, lab));
+    svg.appendChild(g);
     const v = h !== undefined ? avgs.get(h) : undefined;
     if (v !== undefined) {
       const [px, py] = pt(R + 50);
-      svg.appendChild(svgEl('text', { class: 'cf-pct ' + pctClass(v), x: px, y: py }, Math.round(v) + '%'));
+      g.appendChild(svgEl('text', { class: 'cf-pct ' + pctClass(v), x: px, y: py }, Math.round(v) + '%'));
     }
   });
   svg.appendChild(svgEl('text', { class: 'cf-center', x: cx, y: cy - 4 }, center === null ? '—' : Math.round(center) + '%'));
@@ -644,6 +654,7 @@ function updateExerciseUI(running) {
 }
 $('btn-exercise').addEventListener('click', (e) => {
   e.stopPropagation();
+  updateExerciseUI(false);
   $('ex-menu').hidden = !$('ex-menu').hidden;
 });
 $('ex-menu').addEventListener('click', (e) => {
@@ -794,6 +805,7 @@ function applyRegion(keepRunning = false) {
   // Sin bucle, la partitura se toca una vez y se para; con bucle, se repite.
   wait.repeat = tempo.repeat = backing.repeat = !!loop;
   view().setLoop(loop ? loopMeasures() : null);
+  if (isScales()) renderEssentials(); // el bucle se marca en el círculo
   view().clearResults();
   updateControls();
   render();
@@ -898,6 +910,8 @@ function updateControls() {
   $('btn-hand-rh').classList.toggle('selected', settings.hand !== 'lh');
   $('btn-hand-lh').classList.toggle('selected', settings.hand !== 'rh');
   $('btn-hand-rh').disabled = $('btn-hand-lh').disabled = running;
+  $('btn-hand-rh').hidden = $('btn-hand-lh').hidden = !isScales();
+  $('played-panel').classList.toggle('with-hands', isScales());
   updateExerciseUI(running);
   $('btn-loop-weak').classList.toggle('selected', !!loop && loop.kind === 'weak');
   const a = currentAudio();
@@ -1620,7 +1634,7 @@ if (/[?&]pruebas\b/.test(location.search)) {
   window.__app = {
     tempo, wait, backing, audio,
     // Cargar una partitura sin pasar por la biblioteca (capturas de pantalla).
-    debugLoad(xml) { score = parseMusicXML(xml); setupKeyboardRange(score.events); view().load(score); applyRegion(); },
+    debugLoad(xml) { fullScore = parseMusicXML(xml); score = exerciseOf(fullScore); scaleView.quality = EX_QUALITY[settings.exercise] || ''; setupKeyboardRange(score.events); view().load(score); applyRegion(); renderHistory(); updateControls(); },
   };
 }
 
