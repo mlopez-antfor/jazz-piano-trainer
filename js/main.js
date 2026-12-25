@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=20';
-import { parseMusicXML } from './score.js?v=20';
-import { Keyboard } from './keyboard.js?v=20';
-import { WaitPractice } from './practice.js?v=20';
-import * as store from './storage.js?v=20';
-import * as lib from './library.js?v=20';
-import { LeadSheet } from './leadsheet.js?v=20';
-import { ScaleView } from './scaleview.js?v=20';
-import { detectChord } from './chords.js?v=20';
-import { TempoPractice } from './tempo.js?v=20';
-import * as audio from './audio.js?v=20';
-import { Backing } from './backing.js?v=20';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=21';
+import { parseMusicXML } from './score.js?v=21';
+import { Keyboard } from './keyboard.js?v=21';
+import { WaitPractice } from './practice.js?v=21';
+import * as store from './storage.js?v=21';
+import * as lib from './library.js?v=21';
+import { LeadSheet } from './leadsheet.js?v=21';
+import { ScaleView } from './scaleview.js?v=21';
+import { detectChord } from './chords.js?v=21';
+import { TempoPractice } from './tempo.js?v=21';
+import * as audio from './audio.js?v=21';
+import { Backing } from './backing.js?v=21';
 
 const $ = (id) => document.getElementById(id);
 
@@ -49,7 +49,6 @@ const settings = {
   audioByScore: {},    // nombre de partitura -> {file, tempo}: audio de iReal
   practiceMode: 'acordes', // 'escalas' | 'acordes' (Opciones → Modo de práctica)
   hand: 'rh',          // escalas: 'rh' | 'lh' | 'both'
-  lastScoreByMode: {}, // modo -> última partitura abierta
   notes: {},           // comentarios editables por partitura ('modo|nombre' -> texto)
   ...store.load('settings', {}),
 };
@@ -62,11 +61,18 @@ if (settings.mode !== 'tempo') settings.mode = 'wait';
 if (![1, 2, 3].includes(settings.marginBeats)) settings.marginBeats = 1; // ½ tiempo ya no existe
 if (!['escalas', 'acordes'].includes(settings.practiceMode)) settings.practiceMode = 'acordes';
 if (!['rh', 'lh', 'both'].includes(settings.hand)) settings.hand = 'rh';
-settings.lastScoreByMode = settings.lastScoreByMode || {};
 settings.notes = settings.notes || {};
 function saveSettings() { store.save('settings', settings); }
 
 const isScales = () => settings.practiceMode === 'escalas';
+// Tipo de partitura por el nombre del archivo (decisión del usuario): «Acordes
+// 2-5-1» en el nombre = pantalla de acordes; «Escala» = escalas. Sin ninguna de
+// las dos, acordes (como hasta ahora).
+function scoreType(name) {
+  if (/acordes\s*2-5-1/i.test(name)) return 'acordes';
+  if (/escala/i.test(name)) return 'escalas';
+  return 'acordes';
+}
 // Escalas en A tempo: la nota se acepta medio tiempo antes o después (negras).
 const SCALE_WINDOW = 0.45;
 
@@ -97,9 +103,7 @@ function nameFromFile(file) {
 
 async function refreshLibrary() {
   try {
-    library = (await lib.listScores())
-      .filter((x) => x.mode === settings.practiceMode)
-      .map((x) => ({ id: 'i:' + x.name, name: x.name }));
+    library = (await lib.listScores()).map((x) => ({ id: 'i:' + x.name, name: x.name }));
   } catch (err) {
     library = [];
     showMessage(err.message, true);
@@ -127,6 +131,7 @@ async function selectScore(id) {
   $('btn-delete').disabled = !entry;
   if (!entry) { score = null; view().load(null); applyRegion(); updateNotesButton(); return; }
   $('score-select').value = entry.id;
+  usePracticeMode(scoreType(entry.name)); // pantalla según el tipo de partitura
   try {
     const parsed = parseMusicXML(await lib.getScoreXml(entry.name));
     if (token !== loadToken) return; // se eligió otra mientras cargaba
@@ -139,7 +144,6 @@ async function selectScore(id) {
     view().load(score);
     applyRegion();
     settings.lastScore = entry.id;
-    settings.lastScoreByMode[settings.practiceMode] = entry.id;
     updateNotesButton();
     saveSettings();
     updateBackingSource();
@@ -181,7 +185,7 @@ async function importFiles(files) {
       const xml = await file.text();
       const score = parseMusicXML(xml); // validar antes de guardar
       if (!score.events.length) throw new Error('no tiene notas (solo cifrados)');
-      (await lib.putScore(name, xml, settings.practiceMode) ? replaced : added).push(name);
+      (await lib.putScore(name, xml, scoreType(name)) ? replaced : added).push(name);
       // Comentarios que trae el archivo: texto inicial si aún no hay ninguno.
       if (score.comment && !settings.notes[notesKey(name)]) { settings.notes[notesKey(name)] = score.comment; saveSettings(); }
     } catch (err) {
@@ -425,33 +429,42 @@ function historyRows() {
     .slice(-HISTORY_SHOWN - 1);
 }
 
+// Recuadro EXACTO (decisión del usuario): las 4 últimas rondas (partitura y
+// modo actuales; en A tempo, mismo tempo; sin bucles) y, en grande, su media.
+const LAST_ROUNDS = 4;
+let lastAvg = null;
 function renderHistory() {
-  const rows = historyRows();
-  for (const [id, key] of [['hist-exact', 'exact'], ['hist-real', 'real']]) {
-    const ol = $(id);
-    ol.textContent = '';
-    const frag = document.createDocumentFragment();
-    // De la más reciente a la más antigua, comparando con la anterior.
-    for (let i = rows.length - 1; i >= 0 && rows.length - 1 - i < HISTORY_SHOWN; i--) {
-      const v = rows[i][key] === null ? null : Math.round(rows[i][key]);
-      const prev = i > 0 && rows[i - 1][key] !== null ? Math.round(rows[i - 1][key]) : null;
-      const li = document.createElement('li');
-      const dt = new Date(rows[i].date);
-      const d = document.createElement('span');
-      d.className = 'd';
-      d.textContent = `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`;
-      const p = document.createElement('span');
-      p.textContent = v === null ? '—' : v + '%';
-      if (v !== null && prev !== null && v !== prev) p.className = v > prev ? 'up' : 'down';
-      li.append(d, p);
-      li.dataset.date = rows[i].date;
-      if (rows[i].date === shownRound) li.classList.add('selected');
-      if (rows[i].res) li.classList.add('has-res');
-      frag.appendChild(li);
-    }
-    ol.appendChild(frag);
+  // Una más de las que se ven, para colorear también la más antigua.
+  const withPrev = historyRows().slice(-(LAST_ROUNDS + 1));
+  const rows = withPrev.slice(-LAST_ROUNDS);
+  const before = withPrev.length > rows.length ? withPrev[0] : null;
+  const ol = $('hist-exact');
+  ol.textContent = '';
+  const frag = document.createDocumentFragment();
+  // De la más reciente a la más antigua, comparando con la anterior.
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const v = rows[i].exact === null ? null : Math.round(rows[i].exact);
+    const p0 = i > 0 ? rows[i - 1] : before;
+    const prev = p0 && p0.exact !== null ? Math.round(p0.exact) : null;
+    const li = document.createElement('li');
+    const dt = new Date(rows[i].date);
+    const d = document.createElement('span');
+    d.className = 'd';
+    d.textContent = `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`;
+    const p = document.createElement('span');
+    p.textContent = v === null ? '—' : v + '%';
+    if (v !== null && prev !== null && v !== prev) p.className = v > prev ? 'up' : 'down';
+    li.append(d, p);
+    li.dataset.date = rows[i].date;
+    if (rows[i].date === shownRound) li.classList.add('selected');
+    if (rows[i].res) li.classList.add('has-res');
+    frag.appendChild(li);
   }
+  ol.appendChild(frag);
+  const vals = rows.map((r) => r.exact).filter((v) => v !== null && v !== undefined);
+  lastAvg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   visibleRows = rows.slice().reverse(); // de la más reciente a la más antigua
+  renderStats();
   updateStats();
 }
 
@@ -462,11 +475,8 @@ let visibleRows = [];
 let statsOn = false;
 
 function shownRows() {
-  // Solo las líneas que caben en la columna (las demás no se ven).
-  const ol = $('hist-exact');
-  const bottom = ol.getBoundingClientRect().bottom + 1;
-  const n = [...ol.children].filter((li) => li.getBoundingClientRect().bottom <= bottom).length;
-  return visibleRows.slice(0, n || visibleRows.length);
+  // Las mismas rondas que el recuadro Exacto (las 4 últimas).
+  return visibleRows;
 }
 
 /**
@@ -549,9 +559,8 @@ function onHistoryTap(e) {
   showRound(row && row.date !== shownRound ? row : null);
 }
 $('hist-exact').addEventListener('click', onHistoryTap);
-$('hist-real').addEventListener('click', onHistoryTap);
 // Los porcentajes grandes: la última ronda.
-document.querySelector('.scores').addEventListener('click', () => {
+$('pct-exact').addEventListener('click', () => {
   if (isRunning()) return;
   const rows = historyRows();
   const last = rows[rows.length - 1];
@@ -962,10 +971,7 @@ function renderPlayed(ev) {
 }
 
 function renderStats() {
-  const { exact, real } = P().percentages;
-  const fmt = (v) => (v === null ? '—' : Math.round(v) + '%');
-  $('pct-exact').textContent = fmt(exact);
-  $('pct-real').textContent = fmt(real);
+  $('pct-exact').textContent = lastAvg === null ? '—' : Math.round(lastAvg) + '%';
 }
 
 function showMessage(text, isError = false) {
@@ -1473,11 +1479,11 @@ function view() { return isScales() ? scaleView : leadsheet; }
 function applyPracticeModeUI() {
   $('leadsheet').hidden = isScales();
   $('scales').hidden = !isScales();
-  $('opt-practice').value = settings.practiceMode;
   scaleView.setHand(settings.hand);
 }
 
-async function setPracticeMode(mode) {
+/** Cambia la pantalla al tipo de la partitura que se abre (acordes / escalas). */
+function usePracticeMode(mode) {
   if (mode === settings.practiceMode) return;
   stopAll();
   loop = null;
@@ -1492,11 +1498,7 @@ async function setPracticeMode(mode) {
   wait.setOptions(matchOptions());
   tempo.setOptions(matchOptions());
   tempoOptions();
-  showMessage('');
-  await refreshLibrary();
-  await selectScore(settings.lastScoreByMode[mode]);
 }
-$('opt-practice').addEventListener('change', (e) => setPracticeMode(e.target.value));
 
 // Manos: dos botones que se activan por separado (al menos uno encendido).
 function toggleHand(which) {
@@ -1524,7 +1526,7 @@ function setHand(hand) {
 }
 
 // ---------- Comentarios de cada partitura (lápiz) ----------
-function notesKey(name) { return `${settings.practiceMode}|${name}`; }
+function notesKey(name) { return `${scoreType(name)}|${name}`; }
 function currentScoreName() { return settings.lastScore ? settings.lastScore.slice(2) : ''; }
 function updateNotesButton() {
   const name = score ? currentScoreName() : '';

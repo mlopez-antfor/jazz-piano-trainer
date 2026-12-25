@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Jazz Piano Trainer</title>
-  <link rel="stylesheet" href="css/app.css?v=20">
+  <link rel="stylesheet" href="css/app.css?v=21">
 </head>
 <body>
   <!-- Iconos (líneas, todos del mismo estilo, como en VideoPiano). Se usan con <svg class="ico"><use href="#i-…"/></svg> -->
@@ -55,7 +55,7 @@
     <span class="spacer"></span>
     <span id="save-status" class="save-status" hidden title="Los cambios se guardan en el navegador y se subirán al Mac cuando responda">⚠ Sin conexión con el Mac: no se guarda allí</span>
     <button id="midi-status" class="midi" title="Estado del MIDI. Tócalo para reconectar."><span id="midi-dot" class="midi-dot"></span><span id="midi-text">MIDI: —</span></button>
-    <span id="app-version" class="version" title="Versión publicada">v20</span>
+    <span id="app-version" class="version" title="Versión publicada">v21</span>
   </header>
 
   <!-- Herramientas: solo iconos -->
@@ -96,6 +96,9 @@
       </button>
       </div>
       <span class="sep"></span>
+      <button id="btn-stats" class="tool" title="Estadísticas" aria-label="Estadísticas">
+        <svg class="ico"><use href="#i-estadisticas"/></svg>
+      </button>
       <button id="btn-loop" class="tool" title="Bucle" aria-label="Bucle">
         <svg class="ico"><use href="#i-bucle"/></svg>
       </button>
@@ -115,7 +118,6 @@
         </button>
       </div>
       <div class="right-body">
-    <ol id="hist-exact" class="history" aria-label="Rondas anteriores: Exacto"></ol>
     <section class="panel">
       <div id="state" class="state"></div>
       <div class="transport">
@@ -125,30 +127,28 @@
         <button id="btn-pause" class="tool" title="Pausar" aria-label="Pausar">
           <svg class="ico"><use href="#i-pausa"/></svg>
         </button>
+        <span class="sep"></span>
         <button id="btn-restart" class="tool" title="Reiniciar" aria-label="Reiniciar">
           <svg class="ico"><use href="#i-reiniciar"/></svg>
         </button>
-        <span class="sep"></span>
-        <button id="btn-stats" class="tool" title="Estadísticas" aria-label="Estadísticas">
-          <svg class="ico"><use href="#i-estadisticas"/></svg>
-        </button>
       </div>
-      <div class="scores">
-        <div class="score-box">
-          <div class="label">Exacto</div>
-          <div id="pct-exact" class="pct">—</div>
+      <!-- Tocado y Exacto: en Exacto, las 4 últimas rondas y su media -->
+      <div class="results">
+        <div id="played-panel" class="viewer">
+          <div class="label">Tocado</div>
+          <div id="played" class="chord">—</div>
+          <div id="played-notes" class="played-notes"></div>
         </div>
-        <div class="score-box">
-          <div class="label">Real</div>
-          <div id="pct-real" class="pct">—</div>
+        <div class="score-box exact-box">
+          <div class="label">Exacto</div>
+          <div class="exact-body">
+            <ol id="hist-exact" class="history" aria-label="Últimas rondas: Exacto"></ol>
+            <div id="pct-exact" class="pct" title="Media de las 4 últimas rondas">—</div>
+          </div>
         </div>
       </div>
       <div id="message" class="message"></div>
-      <div id="played-panel" class="viewer">
-        <div class="label">Tocado</div>
-        <div id="played" class="chord">—</div>
-        <div id="played-notes" class="played-notes"></div>
-      </div>
+      <span class="spacer"></span>
       <div class="backup">
         <div class="backup-buttons">
         <button id="btn-options" class="tool opt-btn" title="Opciones" aria-label="Opciones">
@@ -165,7 +165,6 @@
         <input id="restore-input" type="file" accept=".json,application/json" hidden>
       </div>
     </section>
-    <ol id="hist-real" class="history" aria-label="Rondas anteriores: Real"></ol>
       </div>
     </div>
   </main>
@@ -176,13 +175,6 @@
   <div id="options" class="overlay modal" hidden>
     <div class="dialog wide" role="dialog" aria-label="Opciones">
       <h2>Opciones</h2>
-      <div class="field mode-field">
-        <div class="section">Modo de práctica</div>
-        <select id="opt-practice" class="mode-select" aria-label="Modo de práctica">
-          <option value="escalas">Escalas</option>
-          <option value="acordes">Acordes 2-5-1</option>
-        </select>
-      </div>
       <div class="opt-columns">
         <div class="opt-col">
           <div class="section">Teclado</div>
@@ -234,7 +226,6 @@
       <button id="btn-close-options" class="big primary">Cerrar</button>
     </div>
   </div>
-  </div>
 
   <!-- Elegir audio de acompañamiento -->
   <!-- Comentarios de la partitura (consejos del curso, editables) -->
@@ -271,6 +262,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=20"></script>
+  <script type="module" src="js/main.js?v=21"></script>
 </body>
 </html>

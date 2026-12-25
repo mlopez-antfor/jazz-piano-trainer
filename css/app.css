@@ -104,7 +104,7 @@ button.primary { background: var(--accent); border-color: var(--accent); }
    El lead sheet ocupa toda la altura a la izquierda. */
 /* Ancho fijo, el mismo que tenían historial + panel + historial (84 + 320 + 84
    y dos huecos de 16): el ribbon se encaja en ese ancho. */
-.right { flex: none; width: 520px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.right { flex: none; width: 440px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .loop-modes { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: -4px; }
 .loop-modes[hidden] { display: none; }
 .loop-modes .tool { width: auto; height: 40px; padding: 0 12px; gap: 6px; font-size: 15px; }
@@ -209,7 +209,7 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 
 /* Panel derecho: porcentajes arriba, acorde tocado abajo */
 .panel {
-  flex: none; width: 320px;
+  flex: 1; min-width: 0;
   display: flex; flex-direction: column; gap: 12px;
   min-height: 0;
 }
@@ -219,6 +219,16 @@ button.primary { background: var(--accent); border-color: var(--accent); }
   flex: 1; text-align: center;
   background: var(--panel); border-radius: 16px; padding: 8px 4px;
 }
+/* Tocado y Exacto, uno al lado del otro */
+.results { display: flex; gap: 12px; height: min(26vh, 210px); }
+.results .viewer { flex: 1; min-width: 0; }
+.results .chord { font-size: min(6.5vh, 46px); }
+.results .played-notes { font-size: 15px; text-align: center; }
+.exact-box { display: flex; flex-direction: column; min-width: 0; padding: 8px 10px; }
+.exact-body { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 0; }
+.exact-body .pct { flex: 1; cursor: pointer; font-size: min(7.5vh, 54px); }
+.exact-body .history { width: auto; flex: none; padding: 0; text-align: left; font-size: 15px; }
+.exact-body .history li { padding: 3px 2px; }
 .pct { font-size: min(9vh, 64px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .viewer {
   flex: 1;
@@ -252,7 +262,7 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 /* Historial de rondas: la más reciente arriba; las que no caben se pierden por abajo */
 .history {
   list-style: none; margin: 0; padding: 4px 0;
-  width: 84px; flex: none;
+  flex: none;
   overflow: hidden;
   font-size: 15px; font-variant-numeric: tabular-nums;
   text-align: center;
@@ -261,7 +271,6 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .history .d { color: var(--muted); font-size: 12px; margin-right: 4px; }
 .history li.has-res { cursor: pointer; }
 .history li.selected { background: #2b3f5c; border-radius: 4px; }
-.scores { cursor: pointer; }
 .history .up { color: var(--ok); }
 .history .down { color: var(--wrong); }
 
@@ -343,8 +352,7 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .key.white.wrong .label, .key.white.missing .label { color: #fff; }
 
 @media (max-width: 1100px) {
-  .right { width: 448px; } /* 78 + 260 + 78 + 2 × 16 */
-  .panel { width: 260px; }
+  .right { width: 400px; }
   .ribbon { gap: 3px; padding: 6px 4px; }
   .ribbon .tool { width: 40px; height: 44px; }
   .ribbon .tool svg { width: 24px; height: 24px; }
@@ -355,7 +363,7 @@ button.primary { background: var(--accent); border-color: var(--accent); }
   .backup-buttons { gap: 6px; }
   .backup-buttons button { font-size: 14px; gap: 5px; padding: 4px 5px; }
   .backup-buttons .opt-btn { width: 50px; }
-  .history { width: 78px; font-size: 14px; }
+  .exact-body .history { font-size: 13px; }
   .ls-chords { font-size: var(--ls-font, 22px); }
 }
 

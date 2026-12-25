@@ -11,7 +11,7 @@
 // conversión Q -> segundos, así que se puede cambiar mientras suena.
 // Sin DOM: se prueba con un reloj falso.
 
-import { evaluate } from './matcher.js?v=20';
+import { evaluate } from './matcher.js?v=21';
 
 const LOOKAHEAD = 0.15;  // s que se programan por adelantado
 const EARLY = 0.08;      // s: se acepta empezar el acorde un poco antes
