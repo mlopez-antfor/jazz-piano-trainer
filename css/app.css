@@ -441,6 +441,10 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .bar-btn:active { background: #2c323d; }
 .bar-btn.danger { background: var(--wrong); color: #fff; }
 .note-btn.has-notes { color: var(--accent); }
+.msg-overlay { z-index: 30; }
+.dialog.msg { width: min(560px, 92vw); }
+.msg-text { margin: 0; font-size: 20px; line-height: 1.45; white-space: pre-line; }
+.msg-text.error { color: #ffb4a8; }
 .dialog.notes { width: min(1000px, 96vw); height: min(88vh, 900px); }
 .dialog.notes .notes-text { flex: 1; min-height: 0; }
 .notes-text {

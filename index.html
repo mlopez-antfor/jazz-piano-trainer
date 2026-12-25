@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Jazz Piano Trainer</title>
-  <link rel="stylesheet" href="css/app.css?v=27">
+  <link rel="stylesheet" href="css/app.css?v=28">
 </head>
 <body>
   <!-- Iconos (líneas, todos del mismo estilo, como en VideoPiano). Se usan con <svg class="ico"><use href="#i-…"/></svg> -->
@@ -57,7 +57,7 @@
     <span id="save-status" class="save-status" hidden title="Los cambios se guardan en el navegador y se subirán al Mac cuando responda">⚠ Sin conexión con el Mac: no se guarda allí</span>
     <div id="message" class="message"></div>
     <div id="state" class="state"></div>
-    <span id="app-version" class="version" title="Versión publicada">v27</span>
+    <span id="app-version" class="version" title="Versión publicada">v28</span>
   </header>
 
   <!-- Herramientas: solo iconos -->
@@ -280,6 +280,16 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=27"></script>
+  <!-- Mensajes largos y errores: ventanita con Aceptar (los cortos van en la barra de arriba) -->
+  <div id="msg-dialog" class="overlay modal msg-overlay" hidden>
+    <div class="dialog msg" role="alertdialog" aria-labelledby="msg-text">
+      <p id="msg-text" class="msg-text"></p>
+      <div class="dialog-buttons">
+        <button id="msg-ok" class="big primary">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js?v=28"></script>
 </body>
 </html>

@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=27';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=27';
-import { Keyboard } from './keyboard.js?v=27';
-import { WaitPractice } from './practice.js?v=27';
-import * as store from './storage.js?v=27';
-import * as lib from './library.js?v=27';
-import { LeadSheet } from './leadsheet.js?v=27';
-import { ScaleView } from './scaleview.js?v=27';
-import { detectChord } from './chords.js?v=27';
-import { TempoPractice } from './tempo.js?v=27';
-import * as audio from './audio.js?v=27';
-import { Backing } from './backing.js?v=27';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=28';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=28';
+import { Keyboard } from './keyboard.js?v=28';
+import { WaitPractice } from './practice.js?v=28';
+import * as store from './storage.js?v=28';
+import * as lib from './library.js?v=28';
+import { LeadSheet } from './leadsheet.js?v=28';
+import { ScaleView } from './scaleview.js?v=28';
+import { detectChord } from './chords.js?v=28';
+import { TempoPractice } from './tempo.js?v=28';
+import * as audio from './audio.js?v=28';
+import { Backing } from './backing.js?v=28';
 
 const $ = (id) => document.getElementById(id);
 
@@ -224,7 +224,7 @@ async function onDeleteClick() {
   if (!deleteArmed) {
     deleteArmed = true;
     $('btn-delete').classList.add('danger');
-    showMessage(`¿Borrar «${id.slice(2)}»? Toca otra vez la papelera.`, true);
+    showMessage(`¿Borrar «${id.slice(2)}»? Toca otra vez la papelera.`, true, { bar: true });
     deleteTimer = setTimeout(resetDeleteButton, 4000);
     return;
   }
@@ -1065,7 +1065,7 @@ $('audio-list').addEventListener('click', async (e) => {
     if (audioDeleteArmed !== name) {
       audioDeleteArmed = name;
       for (const x of $('audio-list').querySelectorAll('button[data-del]')) x.classList.toggle('danger', x === d);
-      showMessage(`¿Borrar el audio «${name}» del iPad? Toca otra vez la papelera.`, true);
+      showMessage(`¿Borrar el audio «${name}» del iPad? Toca otra vez la papelera.`, true, { bar: true });
       return;
     }
     audioDeleteArmed = null;
@@ -1176,12 +1176,23 @@ function renderStats() {
   $('pct-exact').textContent = lastAvg === null ? '—' : Math.round(lastAvg) + '%';
 }
 
-function showMessage(text, isError = false) {
+// Mensajes: los cortos, en la barra de arriba (a la izquierda del estado);
+// los largos y los errores, en una ventanita con «Aceptar» (decisión del
+// usuario). opts.bar: siempre en la barra (p. ej. «toca otra vez la papelera»).
+const MSG_BAR_MAX = 60;
+function showMessage(text, isError = false, opts = {}) {
   const el = $('message');
+  if (text && !opts.bar && (isError || text.length > MSG_BAR_MAX)) {
+    $('msg-text').textContent = text;
+    $('msg-text').classList.toggle('error', isError);
+    $('msg-dialog').hidden = false;
+    text = ''; // la barra se limpia
+  }
   el.textContent = text;
-  el.title = text; // en la barra de arriba puede cortarse: el texto entero, aquí
-  el.classList.toggle('error', isError);
+  el.title = text;
+  el.classList.toggle('error', isError && !!text);
 }
+$('msg-ok').addEventListener('click', () => { $('msg-dialog').hidden = true; $('msg-text').textContent = ''; });
 
 // ---------- Entrada ----------
 function press(midi) {
