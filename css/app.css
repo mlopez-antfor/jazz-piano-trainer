@@ -435,6 +435,12 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .sv-col.res-late .sv-stem { stroke: var(--missing); }
 .sv-col.res-miss .sv-head { fill: var(--wrong); }
 .sv-col.res-miss .sv-stem { stroke: var(--wrong); }
+/* Redondas: cabeza hueca; el color (actual, acierto…) va en el borde. */
+.sv-head.whole { fill: none !important; stroke: #f2f2f2; stroke-width: 2.4; }
+.sv-col.current .sv-head.whole { stroke: #ffd54a; }
+.sv-col.res-ok .sv-head.whole { stroke: var(--ok); }
+.sv-col.res-late .sv-head.whole { stroke: var(--missing); }
+.sv-col.res-miss .sv-head.whole { stroke: var(--wrong); }
 /* Comentarios */
 /* Botones de la barra de arriba (cargar, borrar, comentarios), junto al nombre */
 .bar-btn {

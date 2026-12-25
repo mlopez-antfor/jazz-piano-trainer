@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=37';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=37';
-import { Keyboard } from './keyboard.js?v=37';
-import { WaitPractice } from './practice.js?v=37';
-import * as store from './storage.js?v=37';
-import * as lib from './library.js?v=37';
-import { LeadSheet } from './leadsheet.js?v=37';
-import { ScaleView } from './scaleview.js?v=37';
-import { detectChord } from './chords.js?v=37';
-import { TempoPractice } from './tempo.js?v=37';
-import * as audio from './audio.js?v=37';
-import { Backing } from './backing.js?v=37';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=38';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=38';
+import { Keyboard } from './keyboard.js?v=38';
+import { WaitPractice } from './practice.js?v=38';
+import * as store from './storage.js?v=38';
+import * as lib from './library.js?v=38';
+import { LeadSheet } from './leadsheet.js?v=38';
+import { ScaleView } from './scaleview.js?v=38';
+import { detectChord } from './chords.js?v=38';
+import { TempoPractice } from './tempo.js?v=38';
+import * as audio from './audio.js?v=38';
+import { Backing } from './backing.js?v=38';
 
 const $ = (id) => document.getElementById(id);
 
@@ -87,7 +87,12 @@ const TEMPO_STEP = 5;
 function matchOptions() {
   // Escalas: octava exacta en las dos manos y sin contar la nota anterior que
   // sigue pulsada (tocar ligado).
-  if (isScales()) return { flexRoot: false, ignoreStale: true };
+  // Ejercicios 5 y 6 de Essentials (acordes con la fundamental en la izquierda):
+  // la fundamental sigue la opción «rango de la fundamental», como en los 2-5-1.
+  if (isScales()) {
+    const range = BOTH_HANDS_EX.includes(settings.exercise) ? ROOT_RANGES[settings.rootRange] : null;
+    return range ? { flexRoot: true, rootRange: range, ignoreStale: true } : { flexRoot: false, ignoreStale: true };
+  }
   const range = ROOT_RANGES[settings.rootRange];
   return range ? { flexRoot: true, rootRange: range } : { flexRoot: false };
 }
@@ -263,7 +268,7 @@ const KEY_MEASURES = 4;     // una tonalidad = una línea del lead sheet (ii, V,
 // Escalas sin bucle ni aleatorio: solo la escala elegida; al acabarla se para
 // y no pasa sola a la siguiente (decisión del usuario: la cambia él).
 let scaleFocus = 0;
-const noLoopShuffle = () => isScales() && settings.exercise <= 4; // ejercicios 1–4: sin bucle ni aleatorio (decisión del usuario)
+const noLoopShuffle = () => isScales() && settings.exercise <= 6; // Essentials: sin bucle ni aleatorio por ahora (decisión del usuario)
 const scaleFocusOn = () => isScales() && !loop && !shuffle && !!score && !!score.harmonies[scaleFocus];
 function loopMeasures() {
   const n = score ? score.measures.length : 0;
@@ -637,7 +642,7 @@ $('circle').addEventListener('click', (e) => {
 // ---------- Ejercicio (Essentials) ----------
 const EX_COUNT = 6;
 const ENHARMONIC = { 'D♭': 'D♭/C♯', 'G♭': 'G♭/F♯', 'B': 'B/C♭' };
-const EX_QUALITY = { 1: 'mayor', 2: 'dórico', 3: 'mayor', 4: 'menor' }; // nombre de la escala de cada ejercicio
+const EX_QUALITY = { 1: 'mayor', 2: 'dórico', 3: 'mayor', 4: 'menor', 5: 'mayor', 6: 'mayor' }; // nombre de la escala de cada ejercicio
 // Ejercicios que trae el archivo (marcas de ensayo «Ejercicio N»).
 const availableExercises = () => (fullScore ? exerciseNumbers(fullScore) : [1]);
 function exerciseOf(parsed) {
@@ -947,7 +952,7 @@ function updateControls() {
   $('btn-loop-col').hidden = isScales(); // en escalas no hay columnas
   $('btn-hand-rh').classList.toggle('selected', curHand() !== 'lh');
   $('btn-hand-lh').classList.toggle('selected', curHand() !== 'rh');
-  $('btn-hand-rh').disabled = $('btn-hand-lh').disabled = running || rhOnly();
+  $('btn-hand-rh').disabled = $('btn-hand-lh').disabled = running || fixedHand();
   $('btn-hand-rh').hidden = $('btn-hand-lh').hidden = !isScales();
   $('played-panel').classList.toggle('with-hands', isScales());
   // Pentagrama / imágenes: solo en el ejercicio 1 (las imágenes son de las escalas mayores).
@@ -1726,6 +1731,10 @@ const scaleView = new ScaleView($('scaleview'), $('sv-keys'), (h) => jumpToScale
 // C mayor no tiene (no las necesita, decisión del usuario): se ve el pentagrama.
 scaleView.imageFor = (sym, hand, dir) =>
   settings.exercise === 1 && sym !== 'C' ? `recursos/escalas/mayor/${sym.replace('♭', 'b').replace('♯', 's')}-${hand}-${dir}.jpg` : null;
+// Líneas del pentagrama: cuatriadas (8 acordes) en una; 2-5-1, tipo A y tipo B.
+scaleView.rowSplit = () => (settings.exercise === 5 ? [8] : settings.exercise === 6 ? [3, 3] : null);
+scaleView.fixedClefs = () => BOTH_HANDS_EX.includes(settings.exercise);
+scaleView.rowLabels = () => (settings.exercise === 6 ? ['Tipo A', 'Tipo B'] : null);
 // Dónde la digitación del PDF del profesor difiere de las imágenes (ejercicio 1).
 const IMAGE_DIFF = { 'F': ['LH'], 'B♭': ['RH'], 'E♭': ['RH'] };
 scaleView.fingerMark = (sym, hand) => settings.exercise === 1 && (IMAGE_DIFF[sym] || []).includes(hand);
@@ -1783,11 +1792,15 @@ function usePracticeMode(mode) {
 // el botón de la izquierda sale desactivado y solo cuentan las rondas de la derecha.
 // La mano elegida (settings.hand) se guarda para los ejercicios que usen las dos.
 let RH_ONLY_EX = [1, 2, 3, 4];
+// Ejercicios con las dos manos siempre (fundamental en la izquierda + acorde en la derecha).
+const BOTH_HANDS_EX = [5, 6];
 function rhOnly() { return isScales() && RH_ONLY_EX.includes(settings.exercise); }
-function curHand() { return rhOnly() ? 'rh' : settings.hand; }
+function bothOnly() { return isScales() && BOTH_HANDS_EX.includes(settings.exercise); }
+function fixedHand() { return rhOnly() || bothOnly(); }
+function curHand() { return rhOnly() ? 'rh' : bothOnly() ? 'both' : settings.hand; }
 // Manos: dos botones que se activan por separado (al menos uno encendido).
 function toggleHand(which) {
-  if (rhOnly()) return;
+  if (fixedHand()) return;
   let rh = settings.hand !== 'lh';
   let lh = settings.hand !== 'rh';
   if (which === 'rh') rh = !rh; else lh = !lh;
