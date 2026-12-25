@@ -435,6 +435,9 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 }
 .bar-btn .ico { width: 22px; height: 22px; }
 .bar-btn:disabled { opacity: 0.3; }
+.ex-title { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ex-title::before { content: '· '; color: var(--muted); }
+.ex-title[hidden] { display: none; }
 .bar-btn:active { background: #2c323d; }
 .bar-btn.danger { background: var(--wrong); color: #fff; }
 .note-btn.has-notes { color: var(--accent); }

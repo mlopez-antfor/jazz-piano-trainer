@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Jazz Piano Trainer</title>
-  <link rel="stylesheet" href="css/app.css?v=26">
+  <link rel="stylesheet" href="css/app.css?v=27">
 </head>
 <body>
   <!-- Iconos (líneas, todos del mismo estilo, como en VideoPiano). Se usan con <svg class="ico"><use href="#i-…"/></svg> -->
@@ -52,11 +52,12 @@
     <button id="btn-notes" class="bar-btn note-btn" title="Comentarios de esta partitura" aria-label="Comentarios">
       <svg class="ico"><use href="#i-lapiz"/></svg>
     </button>
+    <span id="ex-title" class="ex-title" hidden></span>
     <span class="spacer"></span>
     <span id="save-status" class="save-status" hidden title="Los cambios se guardan en el navegador y se subirán al Mac cuando responda">⚠ Sin conexión con el Mac: no se guarda allí</span>
     <div id="message" class="message"></div>
     <div id="state" class="state"></div>
-    <span id="app-version" class="version" title="Versión publicada">v26</span>
+    <span id="app-version" class="version" title="Versión publicada">v27</span>
   </header>
 
   <!-- Herramientas: solo iconos -->
@@ -279,6 +280,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=26"></script>
+  <script type="module" src="js/main.js?v=27"></script>
 </body>
 </html>

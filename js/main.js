@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=26';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=26';
-import { Keyboard } from './keyboard.js?v=26';
-import { WaitPractice } from './practice.js?v=26';
-import * as store from './storage.js?v=26';
-import * as lib from './library.js?v=26';
-import { LeadSheet } from './leadsheet.js?v=26';
-import { ScaleView } from './scaleview.js?v=26';
-import { detectChord } from './chords.js?v=26';
-import { TempoPractice } from './tempo.js?v=26';
-import * as audio from './audio.js?v=26';
-import { Backing } from './backing.js?v=26';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=27';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=27';
+import { Keyboard } from './keyboard.js?v=27';
+import { WaitPractice } from './practice.js?v=27';
+import * as store from './storage.js?v=27';
+import * as lib from './library.js?v=27';
+import { LeadSheet } from './leadsheet.js?v=27';
+import { ScaleView } from './scaleview.js?v=27';
+import { detectChord } from './chords.js?v=27';
+import { TempoPractice } from './tempo.js?v=27';
+import * as audio from './audio.js?v=27';
+import { Backing } from './backing.js?v=27';
 
 const $ = (id) => document.getElementById(id);
 
@@ -640,10 +640,14 @@ function updateExerciseUI(running) {
     b.textContent = String(settings.exercise);
     b.disabled = !!running;
     b.title = $('ex-menu').querySelector(`[data-ex="${settings.exercise}"]`).textContent;
+    // Arriba, junto al lápiz: «· Escala mayor en 2 octavas» (sin el número).
+    $('ex-title').textContent = b.title.replace(/^\s*\d+\s*·\s*/, '');
+    $('ex-title').hidden = false;
   } else {
     b.textContent = '2-5-1';
     b.disabled = true;
     b.title = 'Partitura de acordes 2-5-1';
+    $('ex-title').hidden = true;
     $('ex-menu').hidden = true;
   }
   const avail = availableExercises();
