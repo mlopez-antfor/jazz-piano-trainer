@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=29';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=29';
-import { Keyboard } from './keyboard.js?v=29';
-import { WaitPractice } from './practice.js?v=29';
-import * as store from './storage.js?v=29';
-import * as lib from './library.js?v=29';
-import { LeadSheet } from './leadsheet.js?v=29';
-import { ScaleView } from './scaleview.js?v=29';
-import { detectChord } from './chords.js?v=29';
-import { TempoPractice } from './tempo.js?v=29';
-import * as audio from './audio.js?v=29';
-import { Backing } from './backing.js?v=29';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=30';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=30';
+import { Keyboard } from './keyboard.js?v=30';
+import { WaitPractice } from './practice.js?v=30';
+import * as store from './storage.js?v=30';
+import * as lib from './library.js?v=30';
+import { LeadSheet } from './leadsheet.js?v=30';
+import { ScaleView } from './scaleview.js?v=30';
+import { detectChord } from './chords.js?v=30';
+import { TempoPractice } from './tempo.js?v=30';
+import * as audio from './audio.js?v=30';
+import { Backing } from './backing.js?v=30';
 
 const $ = (id) => document.getElementById(id);
 
@@ -51,6 +51,7 @@ const settings = {
   hand: 'rh',          // escalas: 'rh' | 'lh' | 'both'
   notes: {},           // comentarios editables por partitura ('modo|nombre' -> texto)
   exercise: 1,         // Essentials: ejercicio elegido (1..6)
+  scaleImages: false,  // escalas: imágenes de digitación en lugar del pentagrama
   ...store.load('settings', {}),
 };
 if (settings.flexRoot === false && !store.load('settings', {}).rootRange) settings.rootRange = 'exact'; // ajuste antiguo
@@ -143,6 +144,8 @@ async function selectScore(id) {
     }
     fullScore = parsed;
     score = exerciseOf(parsed);
+    scaleFocus = 0;
+    if (noLoopShuffle()) shuffle = false;
     loop = null;
     scaleView.quality = EX_QUALITY[settings.exercise] || '';
     setupKeyboardRange(score.events);
@@ -257,8 +260,17 @@ let reshuffle = null;       // nuevo orden aleatorio (una vez por ronda)
 const KEY_MEASURES = 4;     // una tonalidad = una línea del lead sheet (ii, V, I, I)
 
 // Compases que entran en el bucle (o en toda la partitura).
+// Escalas sin bucle ni aleatorio: solo la escala elegida; al acabarla se para
+// y no pasa sola a la siguiente (decisión del usuario: la cambia él).
+let scaleFocus = 0;
+const noLoopShuffle = () => isScales() && settings.exercise <= 2;
+const scaleFocusOn = () => isScales() && !loop && !shuffle && !!score && !!score.harmonies[scaleFocus];
 function loopMeasures() {
   const n = score ? score.measures.length : 0;
+  if (!loop && scaleFocusOn()) {
+    const [a, b] = scaleMeasures(scaleFocus);
+    return Array.from({ length: b - a + 1 }, (_, k) => a + k);
+  }
   if (!loop) return [...Array(n).keys()];
   const out = [];
   if (loop.kind === 'weak') return loop.list.filter((i) => i < n);
@@ -426,6 +438,7 @@ function keyRoundFinished(h, run, b) {
   renderHistory();
 }
 function currentKeyIndex() {
+  if (scaleFocusOn()) return scaleFocus;
   const cur = P().current;
   return cur && cur.harmonyIndex >= 0 ? cur.harmonyIndex : 0;
 }
@@ -438,7 +451,10 @@ function keyRowMatch(r, ex) {
 function keyAverages(ex, all = store.load('history', [])) {
   const out = new Map();
   if (!score) return out;
-  for (const h of score.harmonies) {
+  // Las tonalidades de ese ejercicio (en el dórico, C♯ y F♯ en vez de D♭ y G♭).
+  const part = ex === settings.exercise ? score : (isScales() && fullScore ? exercisePart(fullScore, ex) : null);
+  if (!part) return out;
+  for (const h of part.harmonies) {
     const rows = all.filter((r) => keyRowMatch(r, ex) && r.key === h.symbol).slice(-LAST_ROUNDS);
     if (rows.length) out.set(h.index, rows.reduce((a, r) => a + r.exact, 0) / rows.length);
   }
@@ -565,7 +581,8 @@ function renderEssentials() {
   if (!on) return;
   const all = store.load('history', []);
   const avgs = keyAverages(settings.exercise, all);
-  const center = avgOf([...avgs.values()]);
+  // Lo que no tiene ninguna ronda cuenta como 0 % (decisión del usuario).
+  const center = score.harmonies.length ? [...avgs.values()].reduce((a, v) => a + v, 0) / score.harmonies.length : null;
   // % GENERAL: los 6 ejercicios × 12 tonalidades; lo que aún no tiene ninguna
   // ronda cuenta como 0 % (decisión del usuario).
   const general = Array.from({ length: 6 }, (_, k) => {
@@ -594,12 +611,12 @@ function renderEssentials() {
     }
     const [hx, hy] = pt(R + 36);
     g.appendChild(svgEl('circle', { class: 'cf-hit', cx: hx, cy: hy, r: 27 }));
-    const [lx, ly] = pt(R + 22);
-    g.appendChild(svgEl('text', { class: 'cf-key' + (h === currentKeyIndex() ? ' current' : ''), x: lx, y: ly }, lab));
+    // Tonalidad arriba y porcentaje debajo, los dos centrados en su círculo.
+    g.appendChild(svgEl('text', { class: 'cf-key' + (h === currentKeyIndex() ? ' current' : ''), x: hx, y: hy - 8 }, lab));
     svg.appendChild(g);
-    const v = h !== undefined ? avgs.get(h) : undefined;
+    const v = h !== undefined ? (avgs.get(h) ?? 0) : undefined;
     if (v !== undefined) {
-      const [px, py] = pt(R + 50);
+      const px = hx, py = hy + 10;
       g.appendChild(svgEl('text', { class: 'cf-pct ' + pctClass(v), x: px, y: py }, Math.round(v) + '%'));
     }
   });
@@ -632,6 +649,8 @@ function applyExercise() {
   const h = score && score.harmonies.length ? currentKeyIndex() : 0;
   score = exerciseOf(fullScore);
   loop = null;
+  if (noLoopShuffle()) shuffle = false;
+  scaleFocus = score.harmonies[h] ? h : 0;
   scaleView.quality = EX_QUALITY[settings.exercise] || '';
   setupKeyboardRange(score.events);
   view().load(score);
@@ -927,6 +946,12 @@ function updateControls() {
   $('btn-hand-rh').disabled = $('btn-hand-lh').disabled = running;
   $('btn-hand-rh').hidden = $('btn-hand-lh').hidden = !isScales();
   $('played-panel').classList.toggle('with-hands', isScales());
+  // Pentagrama / imágenes: solo en el ejercicio 1 (las imágenes son de las escalas mayores).
+  const imgOk = isScales() && settings.exercise === 1;
+  $('btn-images').hidden = !isScales();
+  $('btn-images').disabled = !imgOk;
+  $('btn-images').classList.toggle('selected', imgOk && settings.scaleImages);
+  scaleView.setImageMode(imgOk && settings.scaleImages);
   updateExerciseUI(running);
   $('btn-stats').disabled = isScales(); // en escalas los porcentajes ya están en el círculo
   $('btn-loop-weak').classList.toggle('selected', !!loop && loop.kind === 'weak');
@@ -942,6 +967,9 @@ function updateControls() {
   for (const id of ['btn-shuffle', 'btn-loop', 'btn-loop-free', 'btn-loop-col', 'btn-loop-weak', 'btn-mode-wait', 'btn-mode-tempo', 'btn-import', 'score-select']) {
     $(id).disabled = running;
   }
+  // Essentials, ejercicios 1 y 2: sin bucle ni aleatorio (decisión del usuario;
+  // para los demás ejercicios, preguntarle).
+  if (noLoopShuffle()) $('btn-loop').disabled = $('btn-shuffle').disabled = true;
   if (running) $('btn-delete').disabled = true;
   else $('btn-delete').disabled = !score;
   $('btn-audio').title = a ? `Audio: ${a.file}` : 'Sin audio: elígelo en Opciones';
@@ -1185,7 +1213,9 @@ function renderPlayed(ev) {
 }
 
 function renderStats() {
-  $('pct-exact').textContent = lastAvg === null ? '—' : Math.round(lastAvg) + '%';
+  // En Essentials, una tonalidad sin rondas es un 0 %.
+  const v = lastAvg === null && isScales() && score ? 0 : lastAvg;
+  $('pct-exact').textContent = v === null ? '—' : Math.round(v) + '%';
 }
 
 // Mensajes: los cortos, en la barra de arriba (a la izquierda del estado);
@@ -1415,7 +1445,13 @@ function changeTempo(delta) {
 }
 $('btn-slower').addEventListener('click', () => changeTempo(-TEMPO_STEP));
 $('btn-faster').addEventListener('click', () => changeTempo(TEMPO_STEP));
+// Al quitar bucle o aleatorio en escalas, se queda en la escala en la que se estaba.
+function keepScaleFocus() {
+  const cur = P().current;
+  if (isScales() && cur && cur.harmonyIndex >= 0) scaleFocus = cur.harmonyIndex;
+}
 $('btn-shuffle').addEventListener('click', () => {
+  if (shuffle) keepScaleFocus();
   shuffle = !shuffle;
   showMessage(shuffle ? 'Tonalidades en orden aleatorio.' : '');
   applyRegion(true);
@@ -1513,6 +1549,7 @@ $('btn-loop').addEventListener('click', () => {
   loopSelecting = false;
   loopScaleStart = null;
   if (loop) {
+    keepScaleFocus();
     loop = null;
     showMessage('');
     applyRegion(true);
@@ -1661,7 +1698,7 @@ if (/[?&]pruebas\b/.test(location.search)) {
   window.__app = {
     tempo, wait, backing, audio,
     // Cargar una partitura sin pasar por la biblioteca (capturas de pantalla).
-    debugLoad(xml) { fullScore = parseMusicXML(xml); score = exerciseOf(fullScore); scaleView.quality = EX_QUALITY[settings.exercise] || ''; setupKeyboardRange(score.events); view().load(score); applyRegion(); renderHistory(); updateControls(); },
+    debugLoad(xml) { fullScore = parseMusicXML(xml); score = exerciseOf(fullScore); scaleFocus = 0; scaleView.quality = EX_QUALITY[settings.exercise] || ''; setupKeyboardRange(score.events); view().load(score); applyRegion(); renderHistory(); updateControls(); },
   };
 }
 
@@ -1678,6 +1715,10 @@ $('btn-start').addEventListener('click', async () => {
 // del bucle; si no, salta a esa escala.
 let loopScaleStart = null;
 const scaleView = new ScaleView($('scaleview'), $('sv-keys'), (h) => jumpToScale(h));
+// Imágenes de digitación de las escalas mayores (ejercicio 1), dentro de la app:
+// recursos/escalas/mayor/F-RH-ASC.jpg (bemol = b, sostenido = s). Las prepara tools/preparar_recursos.sh.
+scaleView.imageFor = (sym, hand, dir) =>
+  settings.exercise === 1 ? `recursos/escalas/mayor/${sym.replace('♭', 'b').replace('♯', 's')}-${hand}-${dir}.jpg` : null;
 function jumpToScale(h) {
   if (!score || isRunning()) return;
   if (loop) {
@@ -1694,6 +1735,7 @@ function jumpToScale(h) {
     }
     return;
   }
+  if (isScales() && !shuffle) { scaleFocus = h; applyRegion(); renderHistory(); return; }
   const practice = P();
   const i = practice.events.findIndex((e) => e.harmonyIndex === h);
   if (i >= 0) practice.goTo(i);
@@ -1736,6 +1778,11 @@ function toggleHand(which) {
   setHand(rh && lh ? 'both' : rh ? 'rh' : 'lh');
 }
 $('btn-hand-rh').addEventListener('click', () => toggleHand('rh'));
+$('btn-images').addEventListener('click', () => {
+  settings.scaleImages = !settings.scaleImages;
+  saveSettings();
+  updateControls();
+});
 $('btn-hand-lh').addEventListener('click', () => toggleHand('lh'));
 function setHand(hand) {
   if (hand === settings.hand) return;

@@ -55,6 +55,12 @@ export class ScaleView {
     this.shown = -1;
     this.hand = 'rh';
     this.quality = 'mayor'; // nombre de la escala del ejercicio (para los textos)
+    // Imágenes de digitación (botón Pentagrama/Imágenes): imageFor(símbolo,
+    // 'RH'|'LH', 'ASC'|'DESC') da la dirección de la imagen o null.
+    this.imageMode = false;
+    this.imageFor = null;
+    this.dir = 'ASC';
+    this.imgKey = '';
     this.stats = null;
     this.currentCol = null;
     keysEl.addEventListener('click', (e) => {
@@ -94,7 +100,12 @@ export class ScaleView {
     });
     this.staffBox = document.createElement('div');
     this.staffBox.className = 'sv-staff';
-    this.container.append(this.staffBox);
+    this.imgBox = document.createElement('div');
+    this.imgBox.className = 'sv-images';
+    this.container.append(this.staffBox, this.imgBox);
+    this.dir = 'ASC';
+    this.imgKey = '';
+    this._applyMode();
     this._showScale(0, true);
   }
 
@@ -110,6 +121,54 @@ export class ScaleView {
     this.shown = h;
     this.keys.forEach((k, i) => k && k.classList.toggle('current', i === h));
     this._draw(this.byScale[h] || []);
+    if (this.imageMode) this._drawImages();
+  }
+
+  // ---------- Imágenes de digitación ----------
+  /** Pentagrama (false) o imágenes (true) en el panel. */
+  setImageMode(on) {
+    on = !!on;
+    if (on === this.imageMode) return;
+    this.imageMode = on;
+    this._applyMode();
+  }
+
+  _applyMode() {
+    if (!this.staffBox) return;
+    this.staffBox.hidden = this.imageMode;
+    this.imgBox.hidden = !this.imageMode;
+    this.imgKey = '';
+    if (this.imageMode) this._drawImages();
+  }
+
+  /** La imagen (o las dos, con las dos manos) de la escala actual y el sentido en que se va. */
+  _drawImages() {
+    if (!this.score || this.shown < 0 || !this.score.harmonies[this.shown]) return;
+    const sym = this.score.harmonies[this.shown].symbol;
+    const hands = [];
+    if (this.hand !== 'lh') hands.push('RH');
+    if (this.hand !== 'rh') hands.push('LH');
+    const key = `${sym}|${hands.join()}|${this.dir}`;
+    if (key === this.imgKey) return; // ya se ve: no recargar
+    this.imgKey = key;
+    this.imgBox.textContent = '';
+    this.imgBox.classList.toggle('two', hands.length === 2);
+    for (const hand of hands) {
+      const missing = () => {
+        const d = document.createElement('div');
+        d.className = 'sv-noimg';
+        d.textContent = `Sin imagen: ${ScaleView.scaleTitle(sym, this.quality)} · mano ${hand === 'RH' ? 'derecha' : 'izquierda'} · ${this.dir === 'ASC' ? 'subida' : 'bajada'}`;
+        return d;
+      };
+      const url = this.imageFor ? this.imageFor(sym, hand, this.dir) : null;
+      if (!url) { this.imgBox.appendChild(missing()); continue; }
+      const img = document.createElement('img');
+      img.className = 'sv-img';
+      img.alt = `${ScaleView.scaleTitle(sym, this.quality)} · ${hand} · ${this.dir}`;
+      img.onerror = () => { if (img.isConnected) img.replaceWith(missing()); };
+      img.src = url;
+      this.imgBox.appendChild(img);
+    }
   }
 
   // ---------- Dibujo del pentagrama ----------
@@ -272,7 +331,14 @@ export class ScaleView {
 
   /** @param {{index:number, harmonyIndex:number}|null} ev */
   setCurrent(ev) {
-    if (ev && ev.harmonyIndex >= 0) this._showScale(ev.harmonyIndex);
+    if (ev && ev.harmonyIndex >= 0) {
+      // Sentido: hasta la nota de arriba (la mitad de la escala), subida; después, bajada.
+      const evs = this.byScale[ev.harmonyIndex] || [];
+      const pos = evs.length ? ev.index - evs[0].index : 0;
+      this.dir = pos <= Math.floor(evs.length / 2) ? 'ASC' : 'DESC';
+      this._showScale(ev.harmonyIndex);
+      if (this.imageMode) this._drawImages();
+    }
     const col = ev ? this.cols.get(ev.index) || null : null;
     if (col !== this.currentCol) {
       this.currentCol?.classList.remove('current');
