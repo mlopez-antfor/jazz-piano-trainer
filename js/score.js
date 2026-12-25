@@ -108,6 +108,7 @@ export function parseMusicXML(text) {
     let divisions = 1;
     let beats = 4;
     let beatType = 4;
+    let fifths = null; // armadura vigente (<key><fifths>)
     let measureStartQ = 0;
     const measureEls = [...part.children].filter((c) => c.localName === 'measure');
 
@@ -120,6 +121,8 @@ export function parseMusicXML(text) {
         switch (el.localName) {
           case 'attributes': {
             divisions = num(el, 'divisions', divisions);
+            const key = child(el, 'key');
+            if (key && child(key, 'fifths')) fifths = num(key, 'fifths', 0);
             const time = child(el, 'time');
             if (time) {
               beats = num(time, 'beats', beats);
@@ -153,7 +156,7 @@ export function parseMusicXML(text) {
           case 'harmony': {
             const symbol = harmonySymbol(el);
             const offset = num(el, 'offset', 0);
-            if (symbol) harmonies.push({ timeQ: measureStartQ + (pos + offset) / divisions, symbol });
+            if (symbol) harmonies.push({ timeQ: measureStartQ + (pos + offset) / divisions, symbol, fifths });
             break;
           }
           case 'note': {

@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=36';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=36';
-import { Keyboard } from './keyboard.js?v=36';
-import { WaitPractice } from './practice.js?v=36';
-import * as store from './storage.js?v=36';
-import * as lib from './library.js?v=36';
-import { LeadSheet } from './leadsheet.js?v=36';
-import { ScaleView } from './scaleview.js?v=36';
-import { detectChord } from './chords.js?v=36';
-import { TempoPractice } from './tempo.js?v=36';
-import * as audio from './audio.js?v=36';
-import { Backing } from './backing.js?v=36';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=37';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=37';
+import { Keyboard } from './keyboard.js?v=37';
+import { WaitPractice } from './practice.js?v=37';
+import * as store from './storage.js?v=37';
+import * as lib from './library.js?v=37';
+import { LeadSheet } from './leadsheet.js?v=37';
+import { ScaleView } from './scaleview.js?v=37';
+import { detectChord } from './chords.js?v=37';
+import { TempoPractice } from './tempo.js?v=37';
+import * as audio from './audio.js?v=37';
+import { Backing } from './backing.js?v=37';
 
 const $ = (id) => document.getElementById(id);
 
@@ -263,7 +263,7 @@ const KEY_MEASURES = 4;     // una tonalidad = una línea del lead sheet (ii, V,
 // Escalas sin bucle ni aleatorio: solo la escala elegida; al acabarla se para
 // y no pasa sola a la siguiente (decisión del usuario: la cambia él).
 let scaleFocus = 0;
-const noLoopShuffle = () => isScales() && settings.exercise <= 2;
+const noLoopShuffle = () => isScales() && settings.exercise <= 4; // ejercicios 1–4: sin bucle ni aleatorio (decisión del usuario)
 const scaleFocusOn = () => isScales() && !loop && !shuffle && !!score && !!score.harmonies[scaleFocus];
 function loopMeasures() {
   const n = score ? score.measures.length : 0;
@@ -637,7 +637,7 @@ $('circle').addEventListener('click', (e) => {
 // ---------- Ejercicio (Essentials) ----------
 const EX_COUNT = 6;
 const ENHARMONIC = { 'D♭': 'D♭/C♯', 'G♭': 'G♭/F♯', 'B': 'B/C♭' };
-const EX_QUALITY = { 1: 'mayor', 2: 'dórico' }; // nombre de la escala de cada ejercicio
+const EX_QUALITY = { 1: 'mayor', 2: 'dórico', 3: 'mayor', 4: 'menor' }; // nombre de la escala de cada ejercicio
 // Ejercicios que trae el archivo (marcas de ensayo «Ejercicio N»).
 const availableExercises = () => (fullScore ? exerciseNumbers(fullScore) : [1]);
 function exerciseOf(parsed) {
@@ -1782,7 +1782,7 @@ function usePracticeMode(mode) {
 // Ejercicios de Essentials que son solo de mano derecha (decisión del usuario):
 // el botón de la izquierda sale desactivado y solo cuentan las rondas de la derecha.
 // La mano elegida (settings.hand) se guarda para los ejercicios que usen las dos.
-let RH_ONLY_EX = [1, 2];
+let RH_ONLY_EX = [1, 2, 3, 4];
 function rhOnly() { return isScales() && RH_ONLY_EX.includes(settings.exercise); }
 function curHand() { return rhOnly() ? 'rh' : settings.hand; }
 // Manos: dos botones que se activan por separado (al menos uno encendido).
