@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Jazz Piano Trainer</title>
-  <link rel="stylesheet" href="css/app.css?v=22">
+  <link rel="stylesheet" href="css/app.css?v=23">
 </head>
 <body>
   <!-- Iconos (líneas, todos del mismo estilo, como en VideoPiano). Se usan con <svg class="ico"><use href="#i-…"/></svg> -->
@@ -54,8 +54,9 @@
     </button>
     <span class="spacer"></span>
     <span id="save-status" class="save-status" hidden title="Los cambios se guardan en el navegador y se subirán al Mac cuando responda">⚠ Sin conexión con el Mac: no se guarda allí</span>
-    <button id="midi-status" class="midi" title="Estado del MIDI. Tócalo para reconectar."><span id="midi-dot" class="midi-dot"></span><span id="midi-text">MIDI: —</span></button>
-    <span id="app-version" class="version" title="Versión publicada">v22</span>
+    <div id="message" class="message"></div>
+    <div id="state" class="state"></div>
+    <span id="app-version" class="version" title="Versión publicada">v23</span>
   </header>
 
   <!-- Herramientas: solo iconos -->
@@ -119,7 +120,6 @@
       </div>
       <div class="right-body">
     <section class="panel">
-      <div id="state" class="state"></div>
       <div class="transport">
         <button id="btn-play" class="tool" title="Empezar" aria-label="Empezar">
           <svg class="ico"><use href="#i-play"/></svg>
@@ -134,10 +134,12 @@
       </div>
       <!-- Tocado y Exacto: en Exacto, las 4 últimas rondas y su media -->
       <div class="results">
-        <div id="played-panel" class="viewer">
+        <div id="played-panel" class="viewer score-box">
           <div class="label">Tocado</div>
-          <div id="played" class="chord">—</div>
-          <div id="played-notes" class="played-notes"></div>
+          <div class="played-body">
+            <div id="played" class="chord">—</div>
+            <div id="played-notes" class="played-notes"></div>
+          </div>
         </div>
         <div class="score-box exact-box">
           <div class="label">Exacto</div>
@@ -147,7 +149,6 @@
           </div>
         </div>
       </div>
-      <div id="message" class="message"></div>
       <span class="spacer"></span>
       <div class="backup">
         <div class="backup-buttons">
@@ -174,7 +175,7 @@
   <!-- Panel de opciones -->
   <div id="options" class="overlay modal" hidden>
     <div class="dialog wide" role="dialog" aria-label="Opciones">
-      <h2>Opciones</h2>
+      <div class="dialog-head"><h2>Opciones</h2><button id="midi-status" class="midi" title="Estado del MIDI. Tócalo para reconectar."><span id="midi-dot" class="midi-dot"></span><span id="midi-text">MIDI: —</span></button></div>
       <div class="opt-columns">
         <div class="opt-col">
           <div class="section">Teclado</div>
@@ -262,6 +263,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=22"></script>
+  <script type="module" src="js/main.js?v=23"></script>
 </body>
 </html>

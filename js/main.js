@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=22';
-import { parseMusicXML } from './score.js?v=22';
-import { Keyboard } from './keyboard.js?v=22';
-import { WaitPractice } from './practice.js?v=22';
-import * as store from './storage.js?v=22';
-import * as lib from './library.js?v=22';
-import { LeadSheet } from './leadsheet.js?v=22';
-import { ScaleView } from './scaleview.js?v=22';
-import { detectChord } from './chords.js?v=22';
-import { TempoPractice } from './tempo.js?v=22';
-import * as audio from './audio.js?v=22';
-import { Backing } from './backing.js?v=22';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=23';
+import { parseMusicXML } from './score.js?v=23';
+import { Keyboard } from './keyboard.js?v=23';
+import { WaitPractice } from './practice.js?v=23';
+import * as store from './storage.js?v=23';
+import * as lib from './library.js?v=23';
+import { LeadSheet } from './leadsheet.js?v=23';
+import { ScaleView } from './scaleview.js?v=23';
+import { detectChord } from './chords.js?v=23';
+import { TempoPractice } from './tempo.js?v=23';
+import * as audio from './audio.js?v=23';
+import { Backing } from './backing.js?v=23';
 
 const $ = (id) => document.getElementById(id);
 
@@ -66,11 +66,12 @@ function saveSettings() { store.save('settings', settings); }
 
 const isScales = () => settings.practiceMode === 'escalas';
 // Tipo de partitura por el nombre del archivo (decisión del usuario): «Acordes
-// 2-5-1» en el nombre = pantalla de acordes; «Escala» = escalas. Sin ninguna de
-// las dos, acordes (como hasta ahora).
+// 2-5-1» en el nombre = pantalla de acordes; «Essentials» (o «Escala») =
+// escalas. Sin ninguna, acordes.
 function scoreType(name) {
   if (/acordes\s*2-5-1/i.test(name)) return 'acordes';
-  if (/escala/i.test(name)) return 'escalas';
+  // «Essentials»: de momento, la pantalla de escalas (también «Escala»).
+  if (/essentials|escala/i.test(name)) return 'escalas';
   return 'acordes';
 }
 // Escalas en A tempo: la nota se acepta medio tiempo antes o después (negras).
@@ -974,6 +975,7 @@ function renderStats() {
 function showMessage(text, isError = false) {
   const el = $('message');
   el.textContent = text;
+  el.title = text; // en la barra de arriba puede cortarse: el texto entero, aquí
   el.classList.toggle('error', isError);
 }
 

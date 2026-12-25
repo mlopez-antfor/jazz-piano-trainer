@@ -141,7 +141,7 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .bpm small { color: var(--muted); font-size: 12px; margin-top: 2px; }
 .transport { display: flex; gap: 10px; align-items: center; }
 .transport .tool { flex: 1; width: auto; }
-.state { color: var(--muted); font-size: 16px; text-align: center; line-height: 1; margin-bottom: -4px; }
+.state { color: var(--muted); font-size: 15px; white-space: nowrap; }
 .transport .sep { flex: none; margin: 6px 2px; }
 .state.on { color: var(--ok); }
 .tool.danger { background: var(--wrong); border-color: var(--wrong); }
@@ -220,13 +220,15 @@ button.primary { background: var(--accent); border-color: var(--accent); }
   background: var(--panel); border-radius: 16px; padding: 8px 4px;
 }
 /* Tocado y Exacto, uno al lado del otro */
-.results { display: flex; gap: 12px; height: min(26vh, 210px); }
-.results .viewer { flex: 1; min-width: 0; }
-.results .chord { font-size: min(6.5vh, 46px); }
+.results { display: flex; gap: 12px; align-items: stretch; }
+/* Los dos recuadros con la etiqueta arriba, a la misma altura; alto según el contenido */
+.results .score-box { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 8px 10px; }
+.results .viewer { justify-content: flex-start; align-items: stretch; }
+.played-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; }
+.results .chord { font-size: min(6.5vh, 48px); }
 .results .played-notes { font-size: 15px; text-align: center; }
-.exact-box { display: flex; flex-direction: column; min-width: 0; padding: 8px 10px; }
-.exact-body { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 0; }
-.exact-body .pct { flex: 1; cursor: pointer; font-size: min(7.5vh, 54px); }
+.exact-body { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.exact-body .pct { flex: 1; cursor: pointer; font-size: min(5.5vh, 40px); }
 .exact-body .history { width: auto; flex: none; padding: 0; text-align: left; font-size: 15px; }
 .exact-body .history li { padding: 3px 2px; }
 .pct { font-size: min(9vh, 64px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -242,7 +244,7 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .viewer.flash { background: #1d4d33; transition: none; }
 .chord { font-size: min(10vh, 72px); font-weight: 700; line-height: 1.1; white-space: nowrap; color: #cfd8e3; }
 .played-notes { color: var(--muted); font-size: 20px; min-height: 1.3em; }
-.message { color: var(--ok); font-size: 17px; text-align: center; }
+.message { flex: 0 1 auto; color: var(--ok); font-size: 15px; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .message:empty { display: none; }
 .message.error { color: var(--wrong); }
 
@@ -440,3 +442,7 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 }
 .mode-select { font-size: 18px; padding: 8px 12px; }
 .mode-field { margin-bottom: 4px; }
+
+/* MIDI en la ventana de Opciones, a la altura del título */
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dialog-head .midi { font-size: 16px; }
