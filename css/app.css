@@ -459,7 +459,7 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .ex-menu button { text-align: left; font-size: 16px; min-height: 44px; padding: 8px 12px; background: transparent; border: 0; border-radius: 8px; }
 .ex-menu button.selected { background: var(--accent); }
 .ex-menu button:disabled { opacity: 0.45; }
-.ex-menu i { color: var(--muted); font-style: normal; font-size: 13px; }
+.ex-menu button:disabled::after { content: ' (próximamente)'; color: var(--muted); font-size: 13px; }
 /* Círculo de quintas (Essentials) */
 .circle-box { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .circle-box[hidden] { display: none; }

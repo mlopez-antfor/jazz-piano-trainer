@@ -70,7 +70,7 @@ export function midiOf(step, alter, octave) {
 
 /**
  * @param {string} text contenido del archivo
- * @returns {{title:string, tempo:number|null, measures:Array, events:Array}}
+ * @returns {{title:string, tempo:number|null, measures:Array, events:Array, sections:Array}}
  */
 export function parseMusicXML(text) {
   if (typeof text !== 'string' || !text.trim()) {
@@ -101,6 +101,7 @@ export function parseMusicXML(text) {
   const measures = [];      // {index, number, startQ, lengthQ, beats, beatType}
   const notesByTime = new Map(); // key -> {startQ, measureIndex, notes:[]}
   const harmonies = [];     // {timeQ, symbol}
+  const sections = [];      // marcas de ensayo: {measureIndex, text}
   let tempo = null;
 
   parts.forEach((part, partIndex) => {
@@ -140,6 +141,13 @@ export function parseMusicXML(text) {
           case 'direction': {
             const s = child(el, 'sound');
             if (s && tempo === null && s.hasAttribute('tempo')) tempo = Number(s.getAttribute('tempo')) || null;
+            // Marca de ensayo («Ejercicio 2…»): separa ejercicios dentro de un archivo.
+            if (partIndex === 0) {
+              for (const dt of el.children) {
+                const r = dt.localName === 'direction-type' ? child(dt, 'rehearsal') : null;
+                if (r && r.textContent.trim()) sections.push({ measureIndex: mi, text: r.textContent.trim() });
+              }
+            }
             break;
           }
           case 'harmony': {
@@ -239,5 +247,42 @@ export function parseMusicXML(text) {
   const commentEl = [...doc.getElementsByTagName('miscellaneous-field')].find((f) => f.getAttribute('name') === 'comentarios');
   const comment = commentEl ? commentEl.textContent.trim() : '';
 
-  return { title, tempo, measures, harmonies: uniqueHarmonies, events, comment };
+  return { title, tempo, measures, harmonies: uniqueHarmonies, events, comment, sections };
+}
+
+/** Número de ejercicio de una marca de ensayo («Ejercicio 2 · …» → 2). */
+function sectionNumber(text) {
+  const m = /^\s*(?:ejercicio|exercise)?\s*(\d+)/i.exec(text);
+  return m ? Number(m[1]) : null;
+}
+
+/** Ejercicios que trae la partitura (por sus marcas de ensayo). Sin marcas: [1]. */
+export function exerciseNumbers(score) {
+  const nums = (score.sections || []).map((s) => sectionNumber(s.text)).filter((n) => n !== null);
+  return nums.length ? [...new Set(nums)].sort((a, b) => a - b) : [1];
+}
+
+/**
+ * La parte de la partitura de un ejercicio, como si fuera una partitura
+ * propia (compases, cifrados y eventos renumerados desde 0). Sin marcas de
+ * ensayo, el ejercicio 1 es la partitura entera. null si no lo trae.
+ */
+export function exercisePart(score, ex) {
+  const marks = (score.sections || []).map((s) => ({ mi: s.measureIndex, n: sectionNumber(s.text) })).filter((s) => s.n !== null);
+  if (!marks.length) return ex === 1 ? score : null;
+  const i = marks.findIndex((s) => s.n === ex);
+  if (i < 0) return null;
+  const a = marks[i].mi;
+  const b = i + 1 < marks.length ? marks[i + 1].mi : score.measures.length; // sin incluir
+  const q0 = score.measures[a].startQ;
+  const measures = score.measures.slice(a, b).map((m, k) => ({ ...m, index: k, startQ: m.startQ - q0 }));
+  const inside = (mi) => mi >= a && mi < b;
+  const hs = score.harmonies.filter((h) => inside(h.measureIndex));
+  const h0 = hs.length ? hs[0].index : 0;
+  const harmonies = hs.map((h, k) => ({ ...h, index: k, measureIndex: h.measureIndex - a, timeQ: h.timeQ - q0 }));
+  const events = score.events.filter((e) => inside(e.measureIndex)).map((e, k) => ({
+    ...e, index: k, measureIndex: e.measureIndex - a, startQ: e.startQ - q0,
+    harmonyIndex: e.harmonyIndex >= h0 ? e.harmonyIndex - h0 : -1,
+  }));
+  return { ...score, measures, harmonies, events };
 }

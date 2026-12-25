@@ -54,6 +54,7 @@ export class ScaleView {
     this.results = new Map(); // índice de evento -> 'ok' | 'late' | 'miss'
     this.shown = -1;
     this.hand = 'rh';
+    this.quality = 'mayor'; // nombre de la escala del ejercicio (para los textos)
     this.stats = null;
     this.currentCol = null;
     keysEl.addEventListener('click', (e) => {
@@ -62,8 +63,9 @@ export class ScaleView {
     });
   }
 
-  static scaleTitle(symbol) {
-    return (NAMES_ES[symbol[0]] || symbol[0]) + symbol.slice(1) + ' mayor';
+  /** «Mi♭ mayor», «Do dórico»… (quality: nombre de la escala del ejercicio). */
+  static scaleTitle(symbol, quality = 'mayor') {
+    return (NAMES_ES[symbol[0]] || symbol[0]) + symbol.slice(1) + (quality ? ' ' + quality : '');
   }
 
   load(score) {
@@ -86,7 +88,7 @@ export class ScaleView {
       b.className = 'sv-key';
       b.dataset.h = String(h.index);
       b.textContent = h.symbol;
-      b.title = ScaleView.scaleTitle(h.symbol);
+      b.title = ScaleView.scaleTitle(h.symbol, this.quality);
       this.keysEl.appendChild(b);
       this.keys[h.index] = b;
     });
@@ -319,7 +321,7 @@ export class ScaleView {
       k.classList.toggle('stat-good', r >= 85 && r < 95);
       k.classList.toggle('stat-great', r >= 95);
       k.classList.toggle('stat-low', r >= 0 && r < 85);
-      k.title = ScaleView.scaleTitle(k.textContent) + (s ? ` · Exacto ${r}%` : '');
+      k.title = ScaleView.scaleTitle(k.textContent, this.quality) + (s ? ` · Exacto ${r}%` : '');
     });
   }
 

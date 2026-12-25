@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=24';
-import { parseMusicXML } from './score.js?v=24';
-import { Keyboard } from './keyboard.js?v=24';
-import { WaitPractice } from './practice.js?v=24';
-import * as store from './storage.js?v=24';
-import * as lib from './library.js?v=24';
-import { LeadSheet } from './leadsheet.js?v=24';
-import { ScaleView } from './scaleview.js?v=24';
-import { detectChord } from './chords.js?v=24';
-import { TempoPractice } from './tempo.js?v=24';
-import * as audio from './audio.js?v=24';
-import { Backing } from './backing.js?v=24';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=25';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=25';
+import { Keyboard } from './keyboard.js?v=25';
+import { WaitPractice } from './practice.js?v=25';
+import * as store from './storage.js?v=25';
+import * as lib from './library.js?v=25';
+import { LeadSheet } from './leadsheet.js?v=25';
+import { ScaleView } from './scaleview.js?v=25';
+import { detectChord } from './chords.js?v=25';
+import { TempoPractice } from './tempo.js?v=25';
+import * as audio from './audio.js?v=25';
+import { Backing } from './backing.js?v=25';
 
 const $ = (id) => document.getElementById(id);
 
@@ -132,7 +132,7 @@ async function selectScore(id) {
   resetDeleteButton();
   const entry = library.find((s) => s.id === id) || library[0];
   $('btn-delete').disabled = !entry;
-  if (!entry) { score = null; view().load(null); applyRegion(); updateNotesButton(); return; }
+  if (!entry) { score = fullScore = null; view().load(null); applyRegion(); updateNotesButton(); return; }
   $('score-select').value = entry.id;
   usePracticeMode(scoreType(entry.name)); // pantalla según el tipo de partitura
   try {
@@ -141,8 +141,10 @@ async function selectScore(id) {
     if (!parsed.events.length) {
       throw new Error('Esta partitura no tiene notas (solo cifrados). Para practicar hacen falta las notas del voicing.');
     }
-    score = parsed;
+    fullScore = parsed;
+    score = exerciseOf(parsed);
     loop = null;
+    scaleView.quality = EX_QUALITY[settings.exercise] || '';
     setupKeyboardRange(score.events);
     view().load(score);
     applyRegion();
@@ -153,7 +155,7 @@ async function selectScore(id) {
     renderHistory();
   } catch (err) {
     if (token !== loadToken) return;
-    score = null;
+    score = fullScore = null;
     view().load(null);
     applyRegion();
     showMessage(err.message, true);
@@ -241,7 +243,8 @@ async function onDeleteClick() {
 // ---------- Práctica ----------
 // Dos modos con la misma interfaz (current, held, lastEval, percentages):
 // Wait (practice.js) y A tempo (tempo.js). Solo uno está en uso a la vez.
-let score = null;
+let score = null;      // lo que se practica (en Essentials, la parte del ejercicio elegido)
+let fullScore = null;  // la partitura entera tal como se leyó
 // Bucle: null, o {kind, a, b}.
 //   kind 'free': compases seguidos de a a b.
 //   kind 'col' : una columna del lead sheet (misma posición en cada línea),
@@ -418,7 +421,7 @@ function keyRoundFinished(h, run, b) {
     loop: null, exact, first: b.first, res: codes.join(''),
   });
   store.save('history', history.slice(-1000));
-  showMessage(`${ScaleView.scaleTitle(sym)} · Exacto ${Math.round(exact)}%`);
+  showMessage(`${ScaleView.scaleTitle(sym, EX_QUALITY[settings.exercise])} · Exacto ${Math.round(exact)}%`);
   renderHistory();
 }
 function currentKeyIndex() {
@@ -599,6 +602,28 @@ $('circle').addEventListener('click', (e) => {
 
 // ---------- Ejercicio (Essentials) ----------
 const EX_COUNT = 6;
+const EX_QUALITY = { 1: 'mayor', 2: 'dórico' }; // nombre de la escala de cada ejercicio
+// Ejercicios que trae el archivo (marcas de ensayo «Ejercicio N»).
+const availableExercises = () => (fullScore ? exerciseNumbers(fullScore) : [1]);
+function exerciseOf(parsed) {
+  if (!isScales()) return parsed;
+  const nums = exerciseNumbers(parsed);
+  if (!nums.includes(settings.exercise)) settings.exercise = nums[0];
+  return exercisePart(parsed, settings.exercise);
+}
+// Cambiar de ejercicio: otra parte del mismo archivo, en la misma tonalidad.
+function applyExercise() {
+  if (!fullScore) return;
+  const h = score && score.harmonies.length ? currentKeyIndex() : 0;
+  score = exerciseOf(fullScore);
+  loop = null;
+  scaleView.quality = EX_QUALITY[settings.exercise] || '';
+  setupKeyboardRange(score.events);
+  view().load(score);
+  applyRegion();
+  if (h > 0 && score.harmonies[h]) jumpToScale(h);
+  renderHistory();
+}
 function updateExerciseUI(running) {
   const b = $('btn-exercise');
   if (isScales()) {
@@ -611,7 +636,11 @@ function updateExerciseUI(running) {
     b.title = 'Partitura de acordes 2-5-1';
     $('ex-menu').hidden = true;
   }
-  for (const o of $('ex-menu').querySelectorAll('button')) o.classList.toggle('selected', Number(o.dataset.ex) === settings.exercise);
+  const avail = availableExercises();
+  for (const o of $('ex-menu').querySelectorAll('button')) {
+    o.classList.toggle('selected', Number(o.dataset.ex) === settings.exercise);
+    o.disabled = !avail.includes(Number(o.dataset.ex));
+  }
 }
 $('btn-exercise').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -621,11 +650,13 @@ $('ex-menu').addEventListener('click', (e) => {
   const o = e.target.closest('button[data-ex]');
   if (!o || o.disabled) return;
   e.stopPropagation();
-  settings.exercise = Math.min(EX_COUNT, Number(o.dataset.ex));
-  saveSettings();
+  const ex = Math.min(EX_COUNT, Number(o.dataset.ex));
   $('ex-menu').hidden = true;
+  if (ex === settings.exercise) return;
+  settings.exercise = ex;
+  saveSettings();
+  applyExercise();
   updateControls();
-  renderHistory();
 });
 document.addEventListener('click', () => { $('ex-menu').hidden = true; });
 
