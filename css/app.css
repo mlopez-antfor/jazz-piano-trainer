@@ -425,6 +425,7 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 .sv-finger { font-size: 15px; font-weight: 700; text-anchor: middle; }
 .sv-finger.rh { fill: #8fb8ff; }
 .sv-finger.lh { fill: #ffb38a; }
+.sv-finger.thumb { fill: var(--wrong); }
 .sv-8va { fill: #cfd8e3; font-size: 14px; font-style: italic; font-weight: 700; }
 .sv-8va-line { stroke: #cfd8e3; stroke-width: 1.2; stroke-dasharray: 5 4; }
 .sv-band { fill: transparent; }

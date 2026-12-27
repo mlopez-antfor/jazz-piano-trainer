@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=39';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=39';
-import { Keyboard } from './keyboard.js?v=39';
-import { WaitPractice } from './practice.js?v=39';
-import * as store from './storage.js?v=39';
-import * as lib from './library.js?v=39';
-import { LeadSheet } from './leadsheet.js?v=39';
-import { ScaleView } from './scaleview.js?v=39';
-import { detectChord } from './chords.js?v=39';
-import { TempoPractice } from './tempo.js?v=39';
-import * as audio from './audio.js?v=39';
-import { Backing } from './backing.js?v=39';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=40';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=40';
+import { Keyboard } from './keyboard.js?v=40';
+import { WaitPractice } from './practice.js?v=40';
+import * as store from './storage.js?v=40';
+import * as lib from './library.js?v=40';
+import { LeadSheet } from './leadsheet.js?v=40';
+import { ScaleView } from './scaleview.js?v=40';
+import { detectChord } from './chords.js?v=40';
+import { TempoPractice } from './tempo.js?v=40';
+import * as audio from './audio.js?v=40';
+import { Backing } from './backing.js?v=40';
 
 const $ = (id) => document.getElementById(id);
 
@@ -628,10 +628,10 @@ function renderEssentials() {
     }
   });
   svg.appendChild(svgEl('text', { class: 'cf-center', x: cx, y: cy - 4 }, center === null ? '—' : Math.round(center) + '%'));
-  svg.appendChild(svgEl('text', { class: 'cf-center-label', x: cx, y: cy + 20 }, 'MEDIA'));
+  svg.appendChild(svgEl('text', { class: 'cf-center-label', x: cx, y: cy + 20 }, `EJERCICIO ${settings.exercise}`));
   $('circle').textContent = '';
   $('circle').appendChild(svg);
-  $('general').textContent = `% GENERAL: ${Math.round(general)}%`;
+  $('general').textContent = `Essentials Practice Guide: ${Math.round(general)}%`;
 }
 // Tocar una tonalidad del círculo: ir a esa escala.
 $('circle').addEventListener('click', (e) => {
@@ -1209,6 +1209,16 @@ function render() {
   renderStats();
 }
 
+// Intervalo entre dos notas por semitonos: M mayor, m menor, J justa, A aumentada.
+// Más de una octava: el compuesto (9M, 10m…).
+const INTERVALS = ['8J', '2m', '2M', '3m', '3M', '4J', '4A', '5J', '6m', '6M', '7m', '7M'];
+function intervalName(semis) {
+  if (semis <= 0) return semis === 0 ? '1J' : '';
+  const oct = Math.floor((semis - 1) / 12);
+  const base = INTERVALS[semis % 12];
+  const num = semis % 12 === 0 ? 8 : Number(base[0]);
+  return (num + 7 * oct) + base.slice(1);
+}
 // Visor del acorde tocado: lectura literal de lo que suena ahora mismo.
 let lastPlayedKey = '';
 function renderPlayed(ev) {
@@ -1217,7 +1227,9 @@ function renderPlayed(ev) {
   if (key === lastPlayedKey) return;
   lastPlayedKey = key;
   const { name, notes: names } = detectChord(notes, ev ? ev.symbol : '');
-  $('played').textContent = notes.length ? (name || '?') : '—';
+  // Dos notas: el intervalo (3M, 4J…) en lugar del acorde (decisión del usuario).
+  const iv = notes.length === 2 ? intervalName(notes[1] - notes[0]) : '';
+  $('played').textContent = notes.length ? (iv || name || '?') : '—';
   $('played-notes').textContent = names;
 }
 

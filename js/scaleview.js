@@ -383,7 +383,9 @@ export class ScaleView {
       arr.forEach((d, k) => {
         if (d.n.finger == null) return;
         const y = st.hand === 'r' ? st.laneY - k * FROW : st.laneY + (arr.length - 1 - k) * FROW;
-        c.g.appendChild(el('text', { class: 'sv-finger ' + (st.hand === 'r' ? 'rh' : 'lh'), x: c.x, y }, String(d.n.finger)));
+        // El pulgar, resaltado: en lugar del 1, el nombre de la nota en rojo (decisión del usuario).
+        const thumb = d.n.finger === 1 && d.n.name;
+        c.g.appendChild(el('text', { class: 'sv-finger ' + (st.hand === 'r' ? 'rh' : 'lh') + (thumb ? ' thumb' : ''), x: c.x, y }, thumb ? d.n.name : String(d.n.finger)));
       });
       const ott = arr.some((d) => d.ottava);
       if (ott && ottavaStart === null) ottavaStart = c.x;
