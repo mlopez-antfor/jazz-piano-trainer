@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=40';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=40';
-import { Keyboard } from './keyboard.js?v=40';
-import { WaitPractice } from './practice.js?v=40';
-import * as store from './storage.js?v=40';
-import * as lib from './library.js?v=40';
-import { LeadSheet } from './leadsheet.js?v=40';
-import { ScaleView } from './scaleview.js?v=40';
-import { detectChord } from './chords.js?v=40';
-import { TempoPractice } from './tempo.js?v=40';
-import * as audio from './audio.js?v=40';
-import { Backing } from './backing.js?v=40';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=41';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=41';
+import { Keyboard } from './keyboard.js?v=41';
+import { WaitPractice } from './practice.js?v=41';
+import * as store from './storage.js?v=41';
+import * as lib from './library.js?v=41';
+import { LeadSheet } from './leadsheet.js?v=41';
+import { ScaleView } from './scaleview.js?v=41';
+import { detectChord } from './chords.js?v=41';
+import { TempoPractice } from './tempo.js?v=41';
+import * as audio from './audio.js?v=41';
+import { Backing } from './backing.js?v=41';
 
 const $ = (id) => document.getElementById(id);
 
@@ -582,7 +582,8 @@ function renderEssentials() {
   const on = isScales() && !!score;
   $('circle-box').hidden = !on;
   const key = on && score.harmonies[currentKeyIndex()] ? score.harmonies[currentKeyIndex()].symbol : '';
-  $('exact-label').textContent = on ? `Exacto ${key}` : 'Exacto';
+  // «Exacto en: N / C»: ese ejercicio en esa tonalidad (decisión del usuario).
+  $('exact-label').textContent = on ? `Exacto en: ${settings.exercise} / ${key}` : 'Exacto';
   if (!on) return;
   const all = store.load('history', []);
   const avgs = keyAverages(settings.exercise, all);
@@ -590,10 +591,11 @@ function renderEssentials() {
   const center = score.harmonies.length ? [...avgs.values()].reduce((a, v) => a + v, 0) / score.harmonies.length : null;
   // % GENERAL: los 6 ejercicios × 12 tonalidades; lo que aún no tiene ninguna
   // ronda cuenta como 0 % (decisión del usuario).
-  const general = Array.from({ length: 6 }, (_, k) => {
-    const sum = [...keyAverages(k + 1, all).values()].reduce((a, v) => a + v, 0);
-    return sum / 12;
-  }).reduce((a, v) => a + v, 0) / 6;
+  const perEx = Array.from({ length: 6 }, (_, k) => keyAverages(k + 1, all));
+  const general = perEx.map((m) => [...m.values()].reduce((a, v) => a + v, 0) / 12).reduce((a, v) => a + v, 0) / 6;
+  // Cada tonalidad del círculo: su media en los 6 ejercicios (sin rondas = 0 %;
+  // decisión del usuario). Todos los ejercicios van en el mismo orden de tonalidades.
+  const keyAll = (h) => perEx.reduce((a, m) => a + (m.get(h) ?? 0), 0) / 6;
   const svg = svgEl('svg', { viewBox: '0 0 320 300', preserveAspectRatio: 'xMidYMid meet' });
   const cx = 160, cy = 150, R = 78;
   svg.appendChild(svgEl('circle', { class: 'cf-ring', cx, cy, r: R }));
@@ -621,7 +623,7 @@ function renderEssentials() {
     // Tonalidad arriba y porcentaje debajo, los dos centrados en su círculo.
     g.appendChild(svgEl('text', { class: 'cf-key' + (lab.includes('/') ? ' two' : '') + (h === currentKeyIndex() ? ' current' : ''), x: hx, y: hy - 8 }, lab));
     svg.appendChild(g);
-    const v = h !== undefined ? (avgs.get(h) ?? 0) : undefined;
+    const v = h !== undefined ? keyAll(h) : undefined;
     if (v !== undefined) {
       const px = hx, py = hy + 10;
       g.appendChild(svgEl('text', { class: 'cf-pct ' + pctClass(v), x: px, y: py }, Math.round(v) + '%'));
@@ -1217,6 +1219,8 @@ function intervalName(semis) {
   const oct = Math.floor((semis - 1) / 12);
   const base = INTERVALS[semis % 12];
   const num = semis % 12 === 0 ? 8 : Number(base[0]);
+  // El tritono con sus tres nombres (decisión del usuario).
+  if (semis % 12 === 6) return `${4 + 7 * oct}A/${5 + 7 * oct}D/TRI`;
   return (num + 7 * oct) + base.slice(1);
 }
 // Visor del acorde tocado: lectura literal de lo que suena ahora mismo.
@@ -1230,6 +1234,7 @@ function renderPlayed(ev) {
   // Dos notas: el intervalo (3M, 4J…) en lugar del acorde (decisión del usuario).
   const iv = notes.length === 2 ? intervalName(notes[1] - notes[0]) : '';
   $('played').textContent = notes.length ? (iv || name || '?') : '—';
+  $('played').classList.toggle('tri', iv.includes('/')); // «4A/5D/TRI» más pequeño para que quepa
   $('played-notes').textContent = names;
 }
 
