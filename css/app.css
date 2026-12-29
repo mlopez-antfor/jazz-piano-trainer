@@ -516,3 +516,19 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 /* Con el círculo a la vista, el hueco es para él */
 .circle-box:not([hidden]) + .spacer { display: none; }
 .sv-fmark { font-size: 22px; }
+
+/* Essentials: ventanita al acabar un ejercicio (4 pulsos y vuelve a empezar) */
+.end-overlay { background: rgba(10, 12, 16, 0.45); }
+.dialog.end-pop { width: auto; min-width: 380px; padding: 20px 24px; gap: 16px; align-items: center; }
+.end-dots { display: flex; gap: 18px; justify-content: center; }
+.end-dots span { width: 22px; height: 22px; border-radius: 50%; background: #3a404c; transition: background 0.08s; }
+.end-dots span.on { background: var(--accent); }
+.end-dots span.on:first-child { background: #f5c542; }
+.end-head { display: flex; align-items: center; gap: 10px; }
+.end-label { font-size: 30px; font-weight: 700; min-width: 110px; text-align: center; }
+.end-toggle { min-height: 34px; padding: 0 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.5px; border-radius: 8px; }
+.end-toggle.selected { background: var(--accent); border-color: var(--accent); }
+.end-buttons { display: flex; align-items: stretch; gap: 10px; }
+.end-buttons .sep { margin: 4px 6px; }
+.end-buttons .tool { min-width: 64px; min-height: 56px; }
+.end-btn { min-width: 96px; min-height: 56px; font-size: 22px; font-weight: 700; }

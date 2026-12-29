@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=42';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=42';
-import { Keyboard } from './keyboard.js?v=42';
-import { WaitPractice } from './practice.js?v=42';
-import * as store from './storage.js?v=42';
-import * as lib from './library.js?v=42';
-import { LeadSheet } from './leadsheet.js?v=42';
-import { ScaleView } from './scaleview.js?v=42';
-import { detectChord } from './chords.js?v=42';
-import { TempoPractice } from './tempo.js?v=42';
-import * as audio from './audio.js?v=42';
-import { Backing } from './backing.js?v=42';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=43';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=43';
+import { Keyboard } from './keyboard.js?v=43';
+import { WaitPractice } from './practice.js?v=43';
+import * as store from './storage.js?v=43';
+import * as lib from './library.js?v=43';
+import { LeadSheet } from './leadsheet.js?v=43';
+import { ScaleView } from './scaleview.js?v=43';
+import { detectChord } from './chords.js?v=43';
+import { TempoPractice } from './tempo.js?v=43';
+import * as audio from './audio.js?v=43';
+import { Backing } from './backing.js?v=43';
 
 const $ = (id) => document.getElementById(id);
 
@@ -52,6 +52,7 @@ const settings = {
   notes: {},           // comentarios editables por partitura ('modo|nombre' -> texto)
   exercise: 1,         // Essentials: ejercicio elegido (1..6)
   scaleImages: false,  // escalas: imágenes de digitación en lugar del pentagrama
+  afterEnd: '',        // Essentials, al acabar: '' (misma tonalidad) | 'next' | 'random'
   ...store.load('settings', {}),
 };
 if (settings.flexRoot === false && !store.load('settings', {}).rootRange) settings.rootRange = 'exact'; // ajuste antiguo
@@ -65,6 +66,7 @@ if (!['escalas', 'acordes'].includes(settings.practiceMode)) settings.practiceMo
 if (!['rh', 'lh', 'both'].includes(settings.hand)) settings.hand = 'rh';
 if (![1, 2, 3, 4, 5, 6].includes(settings.exercise)) settings.exercise = 1;
 settings.notes = settings.notes || {};
+if (!['', 'next', 'random'].includes(settings.afterEnd)) settings.afterEnd = '';
 function saveSettings() { store.save('settings', settings); }
 
 const isScales = () => settings.practiceMode === 'escalas';
@@ -349,6 +351,8 @@ function flash() {
 
 function onPracticeEvent(e) {
   if (e.type === 'success') flash();
+  // Essentials: al acabar el ejercicio (la escala elegida), la ventanita de 4 pulsos.
+  if (e.type === 'success' && e.finishedPass && isScales() && settings.mode === 'wait' && !wait.repeat) Promise.resolve().then(openEndPop);
   if (e.type === 'result') {
     const k = resKey(e.event);
     view().setResult(k, e.result);
@@ -365,6 +369,7 @@ function onPracticeEvent(e) {
     audio.cutElement();
     backing.stop();
     updateControls();
+    if (isScales()) openEndPop();
   }
   // Al acabar una ronda puede haberse parado (sin bucle): actualizar botones
   // cuando la práctica termine de procesar el acorde.
@@ -710,6 +715,97 @@ $('ex-menu').addEventListener('click', (e) => {
 });
 document.addEventListener('click', () => { $('ex-menu').hidden = true; });
 
+// ---------- Fin de ejercicio (Essentials) ----------
+// Al acabar la escala elegida: ventanita con 4 pulsos de 1 s (4 clics). Si no
+// se toca nada, vuelve a empezar el mismo ejercicio; NEXT = la tonalidad
+// siguiente del círculo (orden del curso: C, F, B♭…), RANDOM = una al azar.
+// Botones: Stop | ejercicio al azar | ejercicio siguiente (decisión del usuario).
+let endBeatMs = 1000;
+let endTimer = 0;
+let endT0 = 0;
+let endBeat = -1;
+const endOpen = () => !$('end-pop').hidden;
+function endTargetKey() {
+  const h = currentKeyIndex();
+  if (settings.afterEnd === 'next') return (h + 1) % score.harmonies.length;
+  if (settings.afterEnd === 'random') return -1; // se elige al empezar
+  return h;
+}
+function keySymFor(ex, h) {
+  if (h < 0) return '?';
+  const part = ex === settings.exercise ? score : exercisePart(fullScore, ex);
+  const hh = part && part.harmonies[h];
+  return hh ? hh.symbol : '?';
+}
+function nextExercise() {
+  const a = availableExercises();
+  return a[(a.indexOf(settings.exercise) + 1) % a.length];
+}
+function randomOf(list) { return list[Math.floor(Math.random() * list.length)]; }
+function renderEndPop() {
+  const h = endTargetKey();
+  const nx = nextExercise();
+  $('end-label').textContent = `${settings.exercise} / ${keySymFor(settings.exercise, h)}`;
+  $('end-rand-ex').textContent = `? / ${keySymFor(settings.exercise, h)}`;
+  $('end-rand-ex').disabled = availableExercises().length < 2;
+  $('end-next-ex').textContent = `${nx} / ${keySymFor(nx, h)}`;
+  $('end-next').classList.toggle('selected', settings.afterEnd === 'next');
+  $('end-random').classList.toggle('selected', settings.afterEnd === 'random');
+}
+function openEndPop() {
+  if (!isScales() || !score || isRunning() || endOpen()) return;
+  renderEndPop();
+  for (const d of $('end-pop').querySelectorAll('.end-dots span')) d.classList.remove('on');
+  $('end-pop').hidden = false;
+  endT0 = performance.now();
+  endBeat = -1;
+  clearInterval(endTimer);
+  endTimer = setInterval(endTick, 20);
+  endTick();
+}
+function endTick() {
+  const beat = Math.floor((performance.now() - endT0) / endBeatMs);
+  if (beat >= 4) { endGo(settings.exercise, true); return; }
+  if (beat !== endBeat) {
+    endBeat = beat;
+    $('end-pop').querySelectorAll('.end-dots span')[beat].classList.add('on');
+    audio.click(audio.now(), beat === 0);
+  }
+}
+function closeEndPop() {
+  clearInterval(endTimer);
+  endTimer = 0;
+  $('end-pop').hidden = true;
+}
+/** Ir al ejercicio ex en la tonalidad que marcan NEXT / RANDOM; start = en marcha. */
+function endGo(ex, start) {
+  const cur = currentKeyIndex();
+  let h = endTargetKey();
+  closeEndPop();
+  if (h < 0) {
+    const n = score.harmonies.length;
+    h = n > 1 ? randomOf([...Array(n).keys()].filter((k) => k !== cur)) : 0;
+  }
+  if (ex !== settings.exercise) {
+    settings.exercise = ex;
+    saveSettings();
+    applyExercise();
+  }
+  jumpToScale(score.harmonies[h] ? h : 0); // vuelve al principio de esa escala
+  if (start) play();
+  updateControls();
+}
+$('end-stop').addEventListener('click', () => endGo(settings.exercise, false));
+$('end-rand-ex').addEventListener('click', () => endGo(randomOf(availableExercises().filter((x) => x !== settings.exercise)), true));
+$('end-next-ex').addEventListener('click', () => endGo(nextExercise(), true));
+for (const [id, v] of [['end-next', 'next'], ['end-random', 'random']]) {
+  $(id).addEventListener('click', () => {
+    settings.afterEnd = settings.afterEnd === v ? '' : v; // excluyentes; otro toque lo apaga
+    saveSettings();
+    renderEndPop();
+  });
+}
+
 // ---------- Estadísticas por compás ----------
 // Media de Exacto y Real de cada compás en las rondas que se ven en las
 // columnas del historial (misma partitura, modo y, en A tempo, tempo).
@@ -855,6 +951,7 @@ function applyRegion(keepRunning = false) {
 let tickTimer = 0;
 const backing = new Backing();
 function stopAll() {
+  closeEndPop();
   roundRes = {};
   keyRun = {};
   roundStats = {};
@@ -877,6 +974,7 @@ function play(keepMessage = false) {
     for (const [i, r] of Object.entries(roundRes)) view().setResult(Number(i), r);
     renderHistory();
   }
+  closeEndPop();
   audio.unlock();
   audio.loadPiano('sonidos/piano/'); // por si no se cargó al empezar
   if (settings.mode === 'wait') {
@@ -917,13 +1015,8 @@ function play(keepMessage = false) {
   render();
 }
 
-function pause() {
-  if (settings.mode === 'wait') wait.pause();
-  updateControls();
-  render();
-}
-
-function restart() {
+// Stop: vuelve al principio y se queda parado (no hay pausa; decisión del usuario).
+function stopEx() {
   // Escalas: ↺ vuelve al principio de la escala actual, no de todo el ejercicio.
   const h = isScales() && score ? currentKeyIndex() : -1;
   stopAll();
@@ -935,14 +1028,20 @@ function restart() {
   updateControls();
   render();
 }
+// Reiniciar: vuelve al principio y empieza otra vez.
+function restart() {
+  stopEx();
+  play();
+}
 
 function updateControls() {
   const isTempo = settings.mode === 'tempo';
   const running = isTempo ? tempo.running : wait.active;
   $('btn-play').disabled = running || !(score && score.events.length);
-  $('btn-pause').disabled = isTempo || !running;
+  $('btn-stop').disabled = !(score && score.events.length);
+  $('btn-restart').disabled = !(score && score.events.length);
   const st = $('state');
-  st.textContent = running ? 'En marcha' : isTempo ? 'Parado' : (wait.index > 0 || wait.stats.done ? 'En pausa' : 'Parado');
+  st.textContent = running ? 'En marcha' : 'Parado';
   st.classList.toggle('on', running);
   $('btn-mode-wait').classList.toggle('selected', !isTempo);
   $('btn-mode-tempo').classList.toggle('selected', isTempo);
@@ -1447,7 +1546,7 @@ for (const [id, key, apply] of [
 
 // Transporte y modo
 $('btn-play').addEventListener('click', () => play());
-$('btn-pause').addEventListener('click', pause);
+$('btn-stop').addEventListener('click', stopEx);
 $('btn-restart').addEventListener('click', restart);
 function setMode(mode) {
   if (settings.mode === mode) return;
@@ -1725,6 +1824,7 @@ if (/[?&]pruebas\b/.test(location.search)) {
     tempo, wait, backing, audio,
     // Cargar una partitura sin pasar por la biblioteca (capturas de pantalla).
     // Pruebas: probar el código de dos manos aunque los ejercicios actuales sean de una.
+    setEndBeatMs(ms) { endBeatMs = ms; },
     setRhOnly(list) { RH_ONLY_EX = list; scaleView.setHand(curHand()); applyRegion(); renderHistory(); updateControls(); },
     debugLoad(xml) { fullScore = parseMusicXML(xml); score = exerciseOf(fullScore); scaleFocus = 0; scaleView.quality = EX_QUALITY[settings.exercise] || ''; setupKeyboardRange(score.events); view().load(score); applyRegion(); renderHistory(); updateControls(); },
   };
