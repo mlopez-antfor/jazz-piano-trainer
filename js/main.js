@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=44';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=44';
-import { Keyboard } from './keyboard.js?v=44';
-import { WaitPractice } from './practice.js?v=44';
-import * as store from './storage.js?v=44';
-import * as lib from './library.js?v=44';
-import { LeadSheet } from './leadsheet.js?v=44';
-import { ScaleView } from './scaleview.js?v=44';
-import { detectChord } from './chords.js?v=44';
-import { TempoPractice } from './tempo.js?v=44';
-import * as audio from './audio.js?v=44';
-import { Backing } from './backing.js?v=44';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=45';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=45';
+import { Keyboard } from './keyboard.js?v=45';
+import { WaitPractice } from './practice.js?v=45';
+import * as store from './storage.js?v=45';
+import * as lib from './library.js?v=45';
+import { LeadSheet } from './leadsheet.js?v=45';
+import { ScaleView } from './scaleview.js?v=45';
+import { detectChord } from './chords.js?v=45';
+import { TempoPractice } from './tempo.js?v=45';
+import * as audio from './audio.js?v=45';
+import { Backing } from './backing.js?v=45';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1734,7 +1734,7 @@ $('btn-delete').addEventListener('click', onDeleteClick);
 // Si la app pasa a segundo plano (iPad bloqueado, otra app), iOS congela el
 // audio: mejor parar limpio que volver con el reloj desfasado.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && tempo.running) restart();
+  if (document.hidden && tempo.running) stopEx(); // parar (Reiniciar volvería a empezar)
 });
 
 // ---------- Copia de seguridad (ajustes + historial) ----------
