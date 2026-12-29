@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Jazz Piano Trainer</title>
-  <link rel="stylesheet" href="css/app.css?v=43">
+  <link rel="stylesheet" href="css/app.css?v=44">
 </head>
 <body>
   <!-- Iconos (líneas, todos del mismo estilo, como en VideoPiano). Se usan con <svg class="ico"><use href="#i-…"/></svg> -->
@@ -25,6 +25,7 @@
     <symbol id="i-libre" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
     <symbol id="i-columna" viewBox="0 0 24 24"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="1.5"/></symbol>
     <symbol id="i-reiniciar" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/></symbol>
     <symbol id="i-estadisticas" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-4M12 16V7M17 16v-7"/></symbol>
@@ -58,7 +59,7 @@
     <span id="save-status" class="save-status" hidden title="Los cambios se guardan en el navegador y se subirán al Mac cuando responda">⚠ Sin conexión con el Mac: no se guarda allí</span>
     <div id="message" class="message"></div>
     <div id="state" class="state"></div>
-    <span id="app-version" class="version" title="Versión publicada">v43</span>
+    <span id="app-version" class="version" title="Versión publicada">v44</span>
   </header>
 
   <!-- Herramientas: solo iconos -->
@@ -287,17 +288,17 @@
   <!-- Essentials: al acabar un ejercicio, 4 pulsos y vuelve a empezar (o el siguiente) -->
   <div id="end-pop" class="overlay end-overlay" hidden>
     <div class="dialog end-pop" role="dialog" aria-label="Ejercicio terminado">
+      <button id="end-pause" class="tool end-pause" title="Pausar la cuenta" aria-label="Pausar la cuenta"><svg class="ico"><use href="#i-pausa"/></svg></button>
       <div class="end-dots"><span></span><span></span><span></span><span></span></div>
-      <div class="end-head">
-        <span id="end-label" class="end-label">1 / C</span>
-        <button id="end-next" class="end-toggle" title="Después, la tonalidad siguiente del círculo">NEXT</button>
-        <button id="end-random" class="end-toggle" title="Después, una tonalidad al azar">RANDOM</button>
-      </div>
+      <div id="end-label" class="end-label">1 / C</div>
       <div class="end-buttons">
         <button id="end-stop" class="tool" title="Parar" aria-label="Parar"><svg class="ico"><use href="#i-stop"/></svg></button>
         <span class="sep"></span>
-        <button id="end-rand-ex" class="end-btn" title="Un ejercicio al azar">? / C</button>
-        <button id="end-next-ex" class="end-btn" title="El ejercicio siguiente">2 / C</button>
+        <button id="end-ex-next" class="end-toggle">Siguiente<br>ejercicio</button>
+        <button id="end-ex-random" class="end-toggle">Ejercicio<br>al azar</button>
+        <span class="sep"></span>
+        <button id="end-key-next" class="end-toggle">Siguiente<br>escala</button>
+        <button id="end-key-random" class="end-toggle">Escala<br>al azar</button>
       </div>
     </div>
   </div>
@@ -312,6 +313,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=43"></script>
+  <script type="module" src="js/main.js?v=44"></script>
 </body>
 </html>

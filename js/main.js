@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=43';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=43';
-import { Keyboard } from './keyboard.js?v=43';
-import { WaitPractice } from './practice.js?v=43';
-import * as store from './storage.js?v=43';
-import * as lib from './library.js?v=43';
-import { LeadSheet } from './leadsheet.js?v=43';
-import { ScaleView } from './scaleview.js?v=43';
-import { detectChord } from './chords.js?v=43';
-import { TempoPractice } from './tempo.js?v=43';
-import * as audio from './audio.js?v=43';
-import { Backing } from './backing.js?v=43';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=44';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=44';
+import { Keyboard } from './keyboard.js?v=44';
+import { WaitPractice } from './practice.js?v=44';
+import * as store from './storage.js?v=44';
+import * as lib from './library.js?v=44';
+import { LeadSheet } from './leadsheet.js?v=44';
+import { ScaleView } from './scaleview.js?v=44';
+import { detectChord } from './chords.js?v=44';
+import { TempoPractice } from './tempo.js?v=44';
+import * as audio from './audio.js?v=44';
+import { Backing } from './backing.js?v=44';
 
 const $ = (id) => document.getElementById(id);
 
@@ -52,7 +52,8 @@ const settings = {
   notes: {},           // comentarios editables por partitura ('modo|nombre' -> texto)
   exercise: 1,         // Essentials: ejercicio elegido (1..6)
   scaleImages: false,  // escalas: imágenes de digitación en lugar del pentagrama
-  afterEnd: '',        // Essentials, al acabar: '' (misma tonalidad) | 'next' | 'random'
+  afterEnd: '',        // Essentials, al acabar, la escala: '' (la misma) | 'next' | 'random'
+  afterEx: '',         // Essentials, al acabar, el ejercicio: '' (el mismo) | 'next' | 'random'
   ...store.load('settings', {}),
 };
 if (settings.flexRoot === false && !store.load('settings', {}).rootRange) settings.rootRange = 'exact'; // ajuste antiguo
@@ -67,6 +68,7 @@ if (!['rh', 'lh', 'both'].includes(settings.hand)) settings.hand = 'rh';
 if (![1, 2, 3, 4, 5, 6].includes(settings.exercise)) settings.exercise = 1;
 settings.notes = settings.notes || {};
 if (!['', 'next', 'random'].includes(settings.afterEnd)) settings.afterEnd = '';
+if (!['', 'next', 'random'].includes(settings.afterEx)) settings.afterEx = '';
 function saveSettings() { store.save('settings', settings); }
 
 const isScales = () => settings.practiceMode === 'escalas';
@@ -716,56 +718,67 @@ $('ex-menu').addEventListener('click', (e) => {
 document.addEventListener('click', () => { $('ex-menu').hidden = true; });
 
 // ---------- Fin de ejercicio (Essentials) ----------
-// Al acabar la escala elegida: ventanita con 4 pulsos de 1 s (4 clics). Si no
-// se toca nada, vuelve a empezar el mismo ejercicio; NEXT = la tonalidad
-// siguiente del círculo (orden del curso: C, F, B♭…), RANDOM = una al azar.
-// Botones: Stop | ejercicio al azar | ejercicio siguiente (decisión del usuario).
+// Al acabar la escala elegida: ventanita con 4 pulsos de 1 s (4 clics) y luego
+// empieza lo que dice el rótulo «ejercicio / escala». Interruptores
+// (decisión del usuario): siguiente ejercicio | ejercicio al azar y siguiente
+// escala | escala al azar (cada pareja, excluyente; todos apagados = repetir
+// lo mismo). Stop la cierra y deja parado; pausa detiene la cuenta.
 let endBeatMs = 1000;
 let endTimer = 0;
 let endT0 = 0;
 let endBeat = -1;
+let endPaused = false;
 const endOpen = () => !$('end-pop').hidden;
 function endTargetKey() {
   const h = currentKeyIndex();
-  if (settings.afterEnd === 'next') return (h + 1) % score.harmonies.length;
+  if (settings.afterEnd === 'next') return (h + 1) % score.harmonies.length; // orden del curso: C, F, B♭…
   if (settings.afterEnd === 'random') return -1; // se elige al empezar
   return h;
 }
+function endTargetEx() {
+  const a = availableExercises();
+  if (settings.afterEx === 'next') return a[(a.indexOf(settings.exercise) + 1) % a.length];
+  if (settings.afterEx === 'random') return a.length > 1 ? -1 : settings.exercise;
+  return settings.exercise;
+}
 function keySymFor(ex, h) {
   if (h < 0) return '?';
-  const part = ex === settings.exercise ? score : exercisePart(fullScore, ex);
+  const part = ex < 0 || ex === settings.exercise ? score : exercisePart(fullScore, ex);
   const hh = part && part.harmonies[h];
   return hh ? hh.symbol : '?';
 }
-function nextExercise() {
-  const a = availableExercises();
-  return a[(a.indexOf(settings.exercise) + 1) % a.length];
-}
 function randomOf(list) { return list[Math.floor(Math.random() * list.length)]; }
 function renderEndPop() {
-  const h = endTargetKey();
-  const nx = nextExercise();
-  $('end-label').textContent = `${settings.exercise} / ${keySymFor(settings.exercise, h)}`;
-  $('end-rand-ex').textContent = `? / ${keySymFor(settings.exercise, h)}`;
-  $('end-rand-ex').disabled = availableExercises().length < 2;
-  $('end-next-ex').textContent = `${nx} / ${keySymFor(nx, h)}`;
-  $('end-next').classList.toggle('selected', settings.afterEnd === 'next');
-  $('end-random').classList.toggle('selected', settings.afterEnd === 'random');
+  const ex = endTargetEx();
+  $('end-label').textContent = `${ex < 0 ? '?' : ex} / ${keySymFor(ex, endTargetKey())}`;
+  $('end-ex-next').classList.toggle('selected', settings.afterEx === 'next');
+  $('end-ex-random').classList.toggle('selected', settings.afterEx === 'random');
+  $('end-ex-next').disabled = $('end-ex-random').disabled = availableExercises().length < 2;
+  $('end-key-next').classList.toggle('selected', settings.afterEnd === 'next');
+  $('end-key-random').classList.toggle('selected', settings.afterEnd === 'random');
+  $('end-pause').classList.toggle('selected', endPaused);
+  $('end-pause').querySelector('use').setAttribute('href', endPaused ? '#i-play' : '#i-pausa');
+  $('end-pause').title = endPaused ? 'Seguir la cuenta' : 'Pausar la cuenta';
+  $('end-pop').querySelector('.dialog').classList.toggle('paused', endPaused);
 }
-function openEndPop() {
-  if (!isScales() || !score || isRunning() || endOpen()) return;
-  renderEndPop();
+function startEndCount() {
   for (const d of $('end-pop').querySelectorAll('.end-dots span')) d.classList.remove('on');
-  $('end-pop').hidden = false;
+  endPaused = false;
   endT0 = performance.now();
   endBeat = -1;
   clearInterval(endTimer);
   endTimer = setInterval(endTick, 20);
+  renderEndPop();
   endTick();
+}
+function openEndPop() {
+  if (!isScales() || !score || isRunning() || endOpen()) return;
+  $('end-pop').hidden = false;
+  startEndCount();
 }
 function endTick() {
   const beat = Math.floor((performance.now() - endT0) / endBeatMs);
-  if (beat >= 4) { endGo(settings.exercise, true); return; }
+  if (beat >= 4) { endGo(true); return; }
   if (beat !== endBeat) {
     endBeat = beat;
     $('end-pop').querySelectorAll('.end-dots span')[beat].classList.add('on');
@@ -775,17 +788,20 @@ function endTick() {
 function closeEndPop() {
   clearInterval(endTimer);
   endTimer = 0;
+  endPaused = false;
   $('end-pop').hidden = true;
 }
-/** Ir al ejercicio ex en la tonalidad que marcan NEXT / RANDOM; start = en marcha. */
-function endGo(ex, start) {
+/** Ir a lo que marca el rótulo; start = en marcha. */
+function endGo(start) {
   const cur = currentKeyIndex();
   let h = endTargetKey();
+  let ex = endTargetEx();
   closeEndPop();
   if (h < 0) {
     const n = score.harmonies.length;
     h = n > 1 ? randomOf([...Array(n).keys()].filter((k) => k !== cur)) : 0;
   }
+  if (ex < 0) ex = randomOf(availableExercises().filter((x) => x !== settings.exercise));
   if (ex !== settings.exercise) {
     settings.exercise = ex;
     saveSettings();
@@ -795,12 +811,17 @@ function endGo(ex, start) {
   if (start) play();
   updateControls();
 }
-$('end-stop').addEventListener('click', () => endGo(settings.exercise, false));
-$('end-rand-ex').addEventListener('click', () => endGo(randomOf(availableExercises().filter((x) => x !== settings.exercise)), true));
-$('end-next-ex').addEventListener('click', () => endGo(nextExercise(), true));
-for (const [id, v] of [['end-next', 'next'], ['end-random', 'random']]) {
+$('end-stop').addEventListener('click', () => endGo(false));
+$('end-pause').addEventListener('click', () => {
+  if (endPaused) { startEndCount(); return; } // seguir: la cuenta empieza otra vez
+  endPaused = true;
+  clearInterval(endTimer);
+  endTimer = 0;
+  renderEndPop();
+});
+for (const [id, key, v] of [['end-ex-next', 'afterEx', 'next'], ['end-ex-random', 'afterEx', 'random'], ['end-key-next', 'afterEnd', 'next'], ['end-key-random', 'afterEnd', 'random']]) {
   $(id).addEventListener('click', () => {
-    settings.afterEnd = settings.afterEnd === v ? '' : v; // excluyentes; otro toque lo apaga
+    settings[key] = settings[key] === v ? '' : v; // excluyentes por parejas; otro toque lo apaga
     saveSettings();
     renderEndPop();
   });
