@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=45';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=45';
-import { Keyboard } from './keyboard.js?v=45';
-import { WaitPractice } from './practice.js?v=45';
-import * as store from './storage.js?v=45';
-import * as lib from './library.js?v=45';
-import { LeadSheet } from './leadsheet.js?v=45';
-import { ScaleView } from './scaleview.js?v=45';
-import { detectChord } from './chords.js?v=45';
-import { TempoPractice } from './tempo.js?v=45';
-import * as audio from './audio.js?v=45';
-import { Backing } from './backing.js?v=45';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=46';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=46';
+import { Keyboard } from './keyboard.js?v=46';
+import { WaitPractice } from './practice.js?v=46';
+import * as store from './storage.js?v=46';
+import * as lib from './library.js?v=46';
+import { LeadSheet } from './leadsheet.js?v=46';
+import { ScaleView } from './scaleview.js?v=46';
+import { detectChord } from './chords.js?v=46';
+import { TempoPractice } from './tempo.js?v=46';
+import * as audio from './audio.js?v=46';
+import { Backing } from './backing.js?v=46';
 
 const $ = (id) => document.getElementById(id);
 
@@ -457,7 +457,7 @@ function currentKeyIndex() {
 // Filtro común de las rondas de tonalidad (ejercicio, mano, modo y tempo).
 function keyRowMatch(r, ex) {
   return r.kind === 'key' && r.ex === ex && sameScore(scoreKey(r.score), scoreKey(settings.lastScore)) &&
-    r.hand === curHand() && r.mode === settings.mode && (settings.mode !== 'tempo' || r.tempo === settings.tempo);
+    r.hand === handFor(ex) && r.mode === settings.mode && (settings.mode !== 'tempo' || r.tempo === settings.tempo);
 }
 /** Media de Exacto de las 4 últimas rondas de cada tonalidad: índice de escala -> % */
 function keyAverages(ex, all = store.load('history', [])) {
@@ -1935,7 +1935,14 @@ const BOTH_HANDS_EX = [5, 6];
 function rhOnly() { return isScales() && RH_ONLY_EX.includes(settings.exercise); }
 function bothOnly() { return isScales() && BOTH_HANDS_EX.includes(settings.exercise); }
 function fixedHand() { return rhOnly() || bothOnly(); }
-function curHand() { return rhOnly() ? 'rh' : bothOnly() ? 'both' : settings.hand; }
+function curHand() { return handFor(settings.exercise); }
+/** La mano con la que cuenta cada ejercicio: 1-4 la derecha, 5-6 las dos (cada mano lleva sus estadísticas;
+ *  el círculo y el general suman cada ejercicio con la suya, no con la del ejercicio abierto). */
+function handFor(ex) {
+  if (isScales() && RH_ONLY_EX.includes(ex)) return 'rh';
+  if (isScales() && BOTH_HANDS_EX.includes(ex)) return 'both';
+  return settings.hand;
+}
 // Manos: dos botones que se activan por separado (al menos uno encendido).
 function toggleHand(which) {
   if (fixedHand()) return;
