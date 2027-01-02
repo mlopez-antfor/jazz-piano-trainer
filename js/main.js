@@ -1,15 +1,15 @@
-import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=46';
-import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=46';
-import { Keyboard } from './keyboard.js?v=46';
-import { WaitPractice } from './practice.js?v=46';
-import * as store from './storage.js?v=46';
-import * as lib from './library.js?v=46';
-import { LeadSheet } from './leadsheet.js?v=46';
-import { ScaleView } from './scaleview.js?v=46';
-import { detectChord } from './chords.js?v=46';
-import { TempoPractice } from './tempo.js?v=46';
-import * as audio from './audio.js?v=46';
-import { Backing } from './backing.js?v=46';
+import { initMidi, onNoteOn, onNoteOff, onStateChange, onActivity, reconnect } from './midi.js?v=47';
+import { parseMusicXML, exerciseNumbers, exercisePart } from './score.js?v=47';
+import { Keyboard } from './keyboard.js?v=47';
+import { WaitPractice } from './practice.js?v=47';
+import * as store from './storage.js?v=47';
+import * as lib from './library.js?v=47';
+import { LeadSheet } from './leadsheet.js?v=47';
+import { ScaleView } from './scaleview.js?v=47';
+import { detectChord } from './chords.js?v=47';
+import { TempoPractice } from './tempo.js?v=47';
+import * as audio from './audio.js?v=47';
+import { Backing } from './backing.js?v=47';
 
 const $ = (id) => document.getElementById(id);
 
@@ -718,12 +718,12 @@ $('ex-menu').addEventListener('click', (e) => {
 document.addEventListener('click', () => { $('ex-menu').hidden = true; });
 
 // ---------- Fin de ejercicio (Essentials) ----------
-// Al acabar la escala elegida: ventanita con 4 pulsos de 1 s (4 clics) y luego
+// Al acabar la escala elegida: ventanita con 4 pulsos de 0,5 s (4 clics) y luego
 // empieza lo que dice el rótulo «ejercicio / escala». Interruptores
 // (decisión del usuario): siguiente ejercicio | ejercicio al azar y siguiente
 // escala | escala al azar (cada pareja, excluyente; todos apagados = repetir
 // lo mismo). Stop la cierra y deja parado; pausa detiene la cuenta.
-let endBeatMs = 1000;
+let endBeatMs = 500; // pulsos de 0,5 s (decisión del usuario, 2027-01-02)
 let endTimer = 0;
 let endT0 = 0;
 let endBeat = -1;
