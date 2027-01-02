@@ -3,7 +3,7 @@
 // Solo cuenta mientras está activo (Empezar); en pausa o sin empezar se
 // puede tocar libremente sin que afecte al ejercicio.
 
-import { evaluate } from './matcher.js?v=47';
+import { evaluate } from './matcher.js?v=48';
 
 export class WaitPractice {
   constructor(onChange) {
